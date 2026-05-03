@@ -1,0 +1,12 @@
+package com.nazare.assistant.database.entity
+
+import androidx.room.Entity
+import androidx.room.PrimaryKey
+
+@Entity(tableName = "conversations")
+data class ConversationEntity(
+    @PrimaryKey val id: String,
+    val title: String,
+    val updatedAt: Long,
+    val providerId: String
+)

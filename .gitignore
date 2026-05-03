@@ -1,0 +1,17 @@
+build
+.gradle
+*.iml
+.idea
+local.properties
+.DS_Store
+Thumbs.db
+*.apk
+*.aab
+*.ap_
+*.dex
+*.jks
+*.keystore
+*.kotlin_module
+*.log
+.vscode
+.claude/settings.local.json

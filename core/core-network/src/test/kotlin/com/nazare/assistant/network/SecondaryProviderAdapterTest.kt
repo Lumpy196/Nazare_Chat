@@ -1,0 +1,263 @@
+package com.nazare.assistant.network
+
+import com.nazare.assistant.model.ChatMessage
+import com.nazare.assistant.model.ChatRequest
+import com.nazare.assistant.model.ChatRole
+import com.nazare.assistant.model.ProviderId
+import com.nazare.assistant.network.dto.OpenAiChatResponse
+import com.nazare.assistant.network.dto.OpenAiChoice
+import com.nazare.assistant.network.dto.OpenAiResponseMessage
+import com.nazare.assistant.network.dto.OpenAiUsage
+import com.nazare.assistant.provider.AuthManager
+import io.mockk.coEvery
+import io.mockk.every
+import io.mockk.mockk
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertTrue
+import org.junit.Assert.fail
+import org.junit.Before
+import org.junit.Test
+import retrofit2.HttpException
+import java.io.IOException
+
+class SecondaryProviderAdapterTest {
+
+    private lateinit var api: DeepSeekApiService
+    private lateinit var authManager: AuthManager
+    private lateinit var authInterceptor: AuthInterceptor
+    private lateinit var adapter: SecondaryProviderAdapter
+
+    @Before
+    fun setup() {
+        api = mockk()
+        authManager = mockk()
+        authInterceptor = AuthInterceptor()
+        adapter = SecondaryProviderAdapter(api, authManager, authInterceptor)
+    }
+
+    private fun testRequest() = ChatRequest(
+        messages = listOf(ChatMessage(ChatRole.USER, "Hello")),
+        providerId = ProviderId.SECONDARY,
+        model = "deepseek-v4-flash"
+    )
+
+    private fun successResponse() = OpenAiChatResponse(
+        id = "resp-1",
+        `object` = "chat.completion",
+        created = 1700000000L,
+        model = "deepseek-v4-flash",
+        choices = listOf(
+            OpenAiChoice(
+                index = 0,
+                message = OpenAiResponseMessage(role = "assistant", content = "Hello! How can I help?"),
+                finishReason = "stop"
+            )
+        ),
+        usage = OpenAiUsage(promptTokens = 10, completionTokens = 7, totalTokens = 17)
+    )
+
+    private fun httpException(code: Int): HttpException {
+        val mock: HttpException = mockk()
+        every { mock.code() } returns code
+        return mock
+    }
+
+    // ── Happy Path ──
+
+    @Test
+    fun `happy path returns ChatResult with message and token usage`() = runTest {
+        coEvery { authManager.getToken(any()) } returns "sk-test-token"
+        coEvery { api.chatCompletions(any()) } returns successResponse()
+
+        val result = adapter.nonStreamChat(testRequest())
+
+        assertEquals(ChatRole.ASSISTANT, result.message.role)
+        assertEquals("Hello! How can I help?", result.message.content)
+        val usage = result.tokenUsage!!
+        assertNotNull(usage)
+        assertEquals(10, usage.promptTokens)
+        assertEquals(7, usage.completionTokens)
+        assertEquals(17, usage.totalTokens)
+    }
+
+    // ── Auth / Token Errors ──
+
+    @Test
+    fun `throws AuthException when token is null`() = runTest {
+        coEvery { authManager.getToken(any()) } returns null
+
+        try {
+            adapter.nonStreamChat(testRequest())
+            fail("expected AuthException")
+        } catch (e: AuthException) {
+            assertTrue(e.message!!.contains("未配置"))
+        }
+    }
+
+    @Test
+    fun `throws HttpException on HTTP 401 without retry`() = runTest {
+        coEvery { authManager.getToken(any()) } returns "sk-valid"
+        coEvery { api.chatCompletions(any()) } throws httpException(401)
+
+        try {
+            adapter.nonStreamChat(testRequest())
+            fail("expected HttpException")
+        } catch (e: HttpException) {
+            assertEquals(401, e.code())
+        }
+    }
+
+    @Test
+    fun `throws HttpException on HTTP 403 without retry`() = runTest {
+        coEvery { authManager.getToken(any()) } returns "sk-valid"
+        coEvery { api.chatCompletions(any()) } throws httpException(403)
+
+        try {
+            adapter.nonStreamChat(testRequest())
+            fail("expected HttpException")
+        } catch (e: HttpException) {
+            assertEquals(403, e.code())
+        }
+    }
+
+    // ── Rate Limiting (retries then fails or succeeds) ──
+
+    @Test
+    fun `retries on HTTP 429 then succeeds`() = runTest {
+        coEvery { authManager.getToken(any()) } returns "sk-valid"
+        coEvery { api.chatCompletions(any()) } throws httpException(429) andThen successResponse()
+
+        val result = adapter.nonStreamChat(testRequest())
+
+        assertEquals("Hello! How can I help?", result.message.content)
+    }
+
+    @Test
+    fun `throws after exhausting retries on HTTP 429`() = runTest {
+        coEvery { authManager.getToken(any()) } returns "sk-valid"
+        coEvery { api.chatCompletions(any()) } throws httpException(429)
+
+        try {
+            adapter.nonStreamChat(testRequest())
+            fail("expected HttpException")
+        } catch (e: HttpException) {
+            assertEquals(429, e.code())
+        }
+    }
+
+    // ── Server Errors (retries) ──
+
+    @Test
+    fun `retries on HTTP 500 then succeeds`() = runTest {
+        coEvery { authManager.getToken(any()) } returns "sk-valid"
+        coEvery { api.chatCompletions(any()) } throws httpException(500) andThen successResponse()
+
+        val result = adapter.nonStreamChat(testRequest())
+
+        assertEquals("Hello! How can I help?", result.message.content)
+    }
+
+    @Test
+    fun `throws after exhausting retries on HTTP 502`() = runTest {
+        coEvery { authManager.getToken(any()) } returns "sk-valid"
+        coEvery { api.chatCompletions(any()) } throws httpException(502)
+
+        try {
+            adapter.nonStreamChat(testRequest())
+            fail("expected HttpException")
+        } catch (e: HttpException) {
+            assertEquals(502, e.code())
+        }
+    }
+
+    @Test
+    fun `throws after exhausting retries on HTTP 503`() = runTest {
+        coEvery { authManager.getToken(any()) } returns "sk-valid"
+        coEvery { api.chatCompletions(any()) } throws httpException(503)
+
+        try {
+            adapter.nonStreamChat(testRequest())
+            fail("expected HttpException")
+        } catch (e: HttpException) {
+            assertEquals(503, e.code())
+        }
+    }
+
+    @Test
+    fun `throws after exhausting retries on HTTP 504`() = runTest {
+        coEvery { authManager.getToken(any()) } returns "sk-valid"
+        coEvery { api.chatCompletions(any()) } throws httpException(504)
+
+        try {
+            adapter.nonStreamChat(testRequest())
+            fail("expected HttpException")
+        } catch (e: HttpException) {
+            assertEquals(504, e.code())
+        }
+    }
+
+    // ── Network Errors ──
+
+    @Test
+    fun `retries on IOException then succeeds`() = runTest {
+        coEvery { authManager.getToken(any()) } returns "sk-valid"
+        coEvery { api.chatCompletions(any()) } throws IOException("timeout") andThen successResponse()
+
+        val result = adapter.nonStreamChat(testRequest())
+
+        assertEquals("Hello! How can I help?", result.message.content)
+    }
+
+    @Test
+    fun `throws IOException after exhausting retries`() = runTest {
+        coEvery { authManager.getToken(any()) } returns "sk-valid"
+        coEvery { api.chatCompletions(any()) } throws IOException("always fails")
+
+        try {
+            adapter.nonStreamChat(testRequest())
+            fail("expected IOException")
+        } catch (e: IOException) {
+            assertEquals("always fails", e.message)
+        }
+    }
+
+    // ── Provider Enum ──
+
+    @Test
+    fun `provider id is SECONDARY`() {
+        assertEquals(ProviderId.SECONDARY, adapter.id)
+    }
+
+    // ── Estimate Token ──
+
+    @Test
+    fun `estimateToken returns approximate token count`() {
+        val request = ChatRequest(
+            messages = listOf(ChatMessage(ChatRole.USER, "Hello world!")),
+            providerId = ProviderId.SECONDARY,
+            model = "deepseek-v4-flash"
+        )
+
+        assertEquals(3, adapter.estimateToken(request))
+    }
+
+    // ── Map Error ──
+
+    @Test
+    fun `mapError delegates to ErrorMapper for AuthException`() {
+        assertEquals(
+            com.nazare.assistant.model.ChatError.AUTH_FAILED,
+            adapter.mapError(AuthException("bad token"))
+        )
+    }
+
+    @Test
+    fun `mapError maps IOException to NETWORK_ERROR`() {
+        assertEquals(
+            com.nazare.assistant.model.ChatError.NETWORK_ERROR,
+            adapter.mapError(IOException("offline"))
+        )
+    }
+}

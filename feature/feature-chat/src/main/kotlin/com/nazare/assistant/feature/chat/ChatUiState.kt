@@ -1,0 +1,13 @@
+package com.nazare.assistant.feature.chat
+
+import com.nazare.assistant.model.ChatError
+import com.nazare.assistant.model.ChatMessage
+import com.nazare.assistant.model.ProviderId
+
+data class ChatUiState(
+    val messages: List<ChatMessage> = emptyList(),
+    val sending: Boolean = false,
+    val streaming: Boolean = false,
+    val error: ChatError? = null,
+    val activeProvider: ProviderId = ProviderId.COPILOT
+)
