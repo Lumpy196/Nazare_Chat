@@ -6,7 +6,7 @@ import com.nazare.assistant.common.Result
 import com.nazare.assistant.model.ChatMessage
 import com.nazare.assistant.model.ChatRole
 import com.nazare.assistant.model.ProviderId
-import com.nazare.assistant.network.AuthException
+import com.nazare.assistant.network.ChatException
 import com.nazare.assistant.network.ErrorMapper
 import com.nazare.assistant.provider.ProviderRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -52,16 +52,8 @@ class ChatViewModel @Inject constructor(
                 messages = _uiState.value.messages + userMsg
             )
 
-            val currentProvider = _uiState.value.activeProvider
-            val model = when (currentProvider) {
-                ProviderId.COPILOT -> "gpt-4.1"
-                ProviderId.SECONDARY -> "deepseek-v4-flash"
-            }
-
             when (val result = sendMessageUseCase(
                 content = content,
-                providerId = currentProvider,
-                model = model,
                 history = _uiState.value.messages.dropLast(1) // exclude just-added user msg
             )) {
                 is Result.Success -> {
@@ -72,7 +64,10 @@ class ChatViewModel @Inject constructor(
                     )
                 }
                 is Result.Error -> {
-                    val chatError = ErrorMapper.map(result.throwable)
+                    val chatError = when (val t = result.throwable) {
+                        is ChatException -> t.error
+                        else -> ErrorMapper.map(t)
+                    }
                     _uiState.value = _uiState.value.copy(
                         sending = false,
                         error = chatError
@@ -82,7 +77,7 @@ class ChatViewModel @Inject constructor(
                             _sideEffect.send(
                                 ChatSideEffect.ShowToast("凭据无效，请在设置页配置 API Key")
                             )
-                            _sideEffect.send(ChatSideEffect.NavigateToSettings(currentProvider.name))
+                            _sideEffect.send(ChatSideEffect.NavigateToSettings(_uiState.value.activeProvider.name))
                         }
                         com.nazare.assistant.model.ChatError.RATE_LIMITED -> {
                             _sideEffect.send(ChatSideEffect.ShowToast("请求频率过高，请稍后重试"))

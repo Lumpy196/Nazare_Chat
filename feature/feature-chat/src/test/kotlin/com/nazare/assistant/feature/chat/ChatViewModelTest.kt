@@ -1,0 +1,274 @@
+package com.nazare.assistant.feature.chat
+
+import com.nazare.assistant.common.Result
+import com.nazare.assistant.model.ChatError
+import com.nazare.assistant.model.ChatMessage
+import com.nazare.assistant.model.ChatResult
+import com.nazare.assistant.model.ChatRole
+import com.nazare.assistant.model.ProviderId
+import com.nazare.assistant.network.ChatException
+import com.nazare.assistant.provider.ProviderRepository
+import io.mockk.coEvery
+import io.mockk.coJustRun
+import io.mockk.coVerify
+import io.mockk.every
+import io.mockk.mockk
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.take
+import kotlinx.coroutines.flow.toList
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.setMain
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+
+@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+class ChatViewModelTest {
+
+    private lateinit var sendMessageUseCase: SendMessageUseCase
+    private lateinit var providerRepository: ProviderRepository
+    private lateinit var viewModel: ChatViewModel
+    private val testDispatcher = StandardTestDispatcher()
+
+    @Before
+    fun setup() {
+        Dispatchers.setMain(testDispatcher)
+        sendMessageUseCase = mockk()
+        providerRepository = mockk()
+        every { providerRepository.getCurrentProvider() } returns ProviderId.SECONDARY
+        coJustRun { providerRepository.switchProvider(any()) }
+        viewModel = ChatViewModel(sendMessageUseCase, providerRepository)
+    }
+
+    @After
+    fun teardown() {
+        Dispatchers.resetMain()
+    }
+
+    private fun successResult() = ChatResult(
+        message = ChatMessage(ChatRole.ASSISTANT, "AI response")
+    )
+
+    private suspend fun takeSideEffects(count: Int): List<ChatSideEffect> {
+        return viewModel.sideEffect.take(count).toList(mutableListOf())
+    }
+
+    // ── Initial state ──
+
+    @Test
+    fun `initial state uses provider from repository`() = runTest(testDispatcher) {
+        every { providerRepository.getCurrentProvider() } returns ProviderId.COPILOT
+        val vm = ChatViewModel(sendMessageUseCase, providerRepository)
+
+        advanceUntilIdle()
+        val state = vm.uiState.value
+        assertEquals(ProviderId.COPILOT, state.activeProvider)
+    }
+
+    @Test
+    fun `initial state has empty messages and not sending`() = runTest(testDispatcher) {
+        advanceUntilIdle()
+        val state = viewModel.uiState.value
+        assertTrue(state.messages.isEmpty())
+        assertFalse(state.sending)
+        assertNull(state.error)
+    }
+
+    // ── SendMessage: guard ──
+
+    @Test
+    fun `second SendMessage is ignored while sending`() = runTest(testDispatcher) {
+        coEvery { sendMessageUseCase.invoke("msg1", any()) } coAnswers {
+            kotlinx.coroutines.delay(Long.MAX_VALUE)
+            Result.Success(successResult())
+        }
+
+        viewModel.onIntent(ChatIntent.SendMessage("msg1"))
+        advanceUntilIdle()
+
+        val midState = viewModel.uiState.value
+        assertTrue("expected sending=true", midState.sending)
+        assertEquals(1, midState.messages.size)
+
+        coEvery { sendMessageUseCase.invoke("msg2", any()) } returns Result.Success(successResult())
+        viewModel.onIntent(ChatIntent.SendMessage("msg2"))
+        advanceUntilIdle()
+
+        val state = viewModel.uiState.value
+        assertEquals(1, state.messages.size)
+    }
+
+    // ── SendMessage: happy path ──
+
+    @Test
+    fun `SendMessage success adds USER then ASSISTANT and clears sending`() = runTest(testDispatcher) {
+        coEvery { sendMessageUseCase.invoke(any(), any()) } returns Result.Success(successResult())
+
+        viewModel.onIntent(ChatIntent.SendMessage("Hello"))
+        advanceUntilIdle()
+
+        val state = viewModel.uiState.value
+        assertFalse(state.sending)
+        assertEquals(2, state.messages.size)
+        assertEquals("Hello", state.messages[0].content)
+        assertEquals(ChatRole.USER, state.messages[0].role)
+        assertEquals("AI response", state.messages[1].content)
+        assertEquals(ChatRole.ASSISTANT, state.messages[1].role)
+    }
+
+    // ── SendMessage: error — AUTH_FAILED ──
+
+    @Test
+    fun `AUTH_FAILED sets error and emits side effects`() = runTest(testDispatcher) {
+        coEvery { sendMessageUseCase.invoke(any(), any()) } returns Result.Error(
+            ChatException(ChatError.AUTH_FAILED)
+        )
+
+        viewModel.onIntent(ChatIntent.SendMessage("test"))
+        advanceUntilIdle()
+
+        val state = viewModel.uiState.value
+        assertEquals(ChatError.AUTH_FAILED, state.error)
+        assertFalse(state.sending)
+
+        val effects = coroutineScope { takeSideEffects(2) }
+        val toasts = effects.filterIsInstance<ChatSideEffect.ShowToast>()
+        val navigations = effects.filterIsInstance<ChatSideEffect.NavigateToSettings>()
+        assertTrue("toast with 凭据无效 expected, got: $effects", toasts.any { it.message.contains("凭据无效") })
+        assertEquals(1, navigations.size)
+    }
+
+    // ── SendMessage: error — RATE_LIMITED ──
+
+    @Test
+    fun `RATE_LIMITED sets error and emits rate limit toast`() = runTest(testDispatcher) {
+        coEvery { sendMessageUseCase.invoke(any(), any()) } returns Result.Error(
+            ChatException(ChatError.RATE_LIMITED)
+        )
+
+        viewModel.onIntent(ChatIntent.SendMessage("test"))
+        advanceUntilIdle()
+
+        assertEquals(ChatError.RATE_LIMITED, viewModel.uiState.value.error)
+
+        val effects = coroutineScope { takeSideEffects(1) }
+        val toasts = effects.filterIsInstance<ChatSideEffect.ShowToast>()
+        assertTrue("rate limit toast expected, got: $effects", toasts.any { it.message.contains("频率过高") })
+    }
+
+    // ── SendMessage: error — other ──
+
+    @Test
+    fun `NETWORK_ERROR shows toast with description`() = runTest(testDispatcher) {
+        coEvery { sendMessageUseCase.invoke(any(), any()) } returns Result.Error(
+            ChatException(ChatError.NETWORK_ERROR)
+        )
+
+        viewModel.onIntent(ChatIntent.SendMessage("test"))
+        advanceUntilIdle()
+
+        assertEquals(ChatError.NETWORK_ERROR, viewModel.uiState.value.error)
+
+        val effects = coroutineScope { takeSideEffects(1) }
+        val toasts = effects.filterIsInstance<ChatSideEffect.ShowToast>()
+        assertTrue("expected at least one toast, got: $effects", toasts.isNotEmpty())
+        assertEquals(ChatError.NETWORK_ERROR.description, toasts[0].message)
+    }
+
+    @Test
+    fun `unknown throwable falls through ErrorMapper`() = runTest(testDispatcher) {
+        coEvery { sendMessageUseCase.invoke(any(), any()) } returns Result.Error(
+            IllegalStateException("unexpected")
+        )
+
+        viewModel.onIntent(ChatIntent.SendMessage("test"))
+        advanceUntilIdle()
+
+        assertEquals(ChatError.UNKNOWN, viewModel.uiState.value.error)
+
+        val effects = coroutineScope { takeSideEffects(1) }
+        val toasts = effects.filterIsInstance<ChatSideEffect.ShowToast>()
+        assertTrue("expected at least one toast, got: $effects", toasts.isNotEmpty())
+        assertEquals(ChatError.UNKNOWN.description, toasts[0].message)
+    }
+
+    // ── Cancel ──
+
+    @Test
+    fun `Cancel clears sending and emits toast`() = runTest(testDispatcher) {
+        viewModel.onIntent(ChatIntent.Cancel)
+        advanceUntilIdle()
+
+        val state = viewModel.uiState.value
+        assertFalse(state.sending)
+        assertFalse(state.streaming)
+
+        val effects = coroutineScope { takeSideEffects(1) }
+        val toasts = effects.filterIsInstance<ChatSideEffect.ShowToast>()
+        assertTrue("cancel toast expected, got: $effects", toasts.any { it.message.contains("已取消") })
+    }
+
+    // ── SwitchProvider ──
+
+    @Test
+    fun `SwitchProvider toggles from SECONDARY to COPILOT`() = runTest(testDispatcher) {
+        every { providerRepository.getCurrentProvider() } returns ProviderId.SECONDARY
+        val vm = ChatViewModel(sendMessageUseCase, providerRepository)
+
+        vm.onIntent(ChatIntent.SwitchProvider)
+        advanceUntilIdle()
+
+        assertEquals(ProviderId.COPILOT, vm.uiState.value.activeProvider)
+        coVerify { providerRepository.switchProvider(ProviderId.COPILOT) }
+    }
+
+    @Test
+    fun `SwitchProvider toggles from COPILOT to SECONDARY`() = runTest(testDispatcher) {
+        every { providerRepository.getCurrentProvider() } returns ProviderId.COPILOT
+        val vm = ChatViewModel(sendMessageUseCase, providerRepository)
+
+        vm.onIntent(ChatIntent.SwitchProvider)
+        advanceUntilIdle()
+
+        assertEquals(ProviderId.SECONDARY, vm.uiState.value.activeProvider)
+        coVerify { providerRepository.switchProvider(ProviderId.SECONDARY) }
+    }
+
+    @Test
+    fun `SwitchProvider emits toast`() = runTest(testDispatcher) {
+        viewModel.onIntent(ChatIntent.SwitchProvider)
+        advanceUntilIdle()
+
+        val effects = coroutineScope { takeSideEffects(1) }
+        val toasts = effects.filterIsInstance<ChatSideEffect.ShowToast>()
+        assertTrue("switch toast expected, got: $effects", toasts.any { it.message.contains("已切换") })
+    }
+
+    // ── clear error on new send ──
+
+    @Test
+    fun `new send clears previous error`() = runTest(testDispatcher) {
+        coEvery { sendMessageUseCase.invoke(any(), any()) } returns Result.Error(
+            ChatException(ChatError.NETWORK_ERROR)
+        )
+        viewModel.onIntent(ChatIntent.SendMessage("fail"))
+        advanceUntilIdle()
+        assertEquals(ChatError.NETWORK_ERROR, viewModel.uiState.value.error)
+
+        coEvery { sendMessageUseCase.invoke(any(), any()) } returns Result.Success(successResult())
+        viewModel.onIntent(ChatIntent.SendMessage("retry"))
+        advanceUntilIdle()
+
+        assertNull(viewModel.uiState.value.error)
+        assertFalse(viewModel.uiState.value.sending)
+    }
+}

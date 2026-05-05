@@ -5,6 +5,8 @@ import com.nazare.assistant.model.ChatEvent
 import com.nazare.assistant.model.ChatRequest
 import com.nazare.assistant.model.ChatResult
 import com.nazare.assistant.model.ProviderId
+import com.nazare.assistant.network.ChatException
+import com.nazare.assistant.network.ErrorMapper
 import com.nazare.assistant.network.ProviderFactory
 import kotlinx.coroutines.flow.Flow
 import javax.inject.Inject
@@ -21,7 +23,8 @@ class ChatRepository @Inject constructor(
             val result = provider.nonStreamChat(request)
             Result.Success(result)
         } catch (e: Exception) {
-            Result.Error(e)
+            val chatError = ErrorMapper.map(e)
+            Result.Error(ChatException(chatError))
         }
     }
 

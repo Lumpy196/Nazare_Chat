@@ -85,15 +85,13 @@ class SecondaryProviderAdapterTest {
     // ── Auth / Token Errors ──
 
     @Test
-    fun `throws AuthException when token is null`() = runTest {
+    fun `falls back to default API key when token is null`() = runTest {
         coEvery { authManager.getToken(any()) } returns null
+        coEvery { api.chatCompletions(any()) } returns successResponse()
 
-        try {
-            adapter.nonStreamChat(testRequest())
-            fail("expected AuthException")
-        } catch (e: AuthException) {
-            assertTrue(e.message!!.contains("未配置"))
-        }
+        val result = adapter.nonStreamChat(testRequest())
+
+        assertEquals("Hello! How can I help?", result.message.content)
     }
 
     @Test
