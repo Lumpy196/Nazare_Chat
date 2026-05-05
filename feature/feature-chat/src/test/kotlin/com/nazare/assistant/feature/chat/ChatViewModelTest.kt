@@ -26,6 +26,7 @@ import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -270,5 +271,150 @@ class ChatViewModelTest {
 
         assertNull(viewModel.uiState.value.error)
         assertFalse(viewModel.uiState.value.sending)
+    }
+
+    // ── Regenerate ──
+
+    @Test
+    fun `Regenerate re-sends target user message`() = runTest(testDispatcher) {
+        coEvery { sendMessageUseCase.invoke(any(), any()) } returns Result.Success(successResult())
+
+        viewModel.onIntent(ChatIntent.SendMessage("Hello"))
+        advanceUntilIdle()
+
+        val userMsgId = viewModel.uiState.value.messages[0].id
+        assertEquals(ChatRole.USER, viewModel.uiState.value.messages[0].role)
+
+        coEvery { sendMessageUseCase.invoke(any(), any()) } returns Result.Success(
+            ChatResult(message = ChatMessage(ChatRole.ASSISTANT, "regenerated"))
+        )
+        viewModel.onIntent(ChatIntent.Regenerate(userMsgId))
+        advanceUntilIdle()
+
+        val state = viewModel.uiState.value
+        assertFalse(state.sending)
+        assertEquals(2, state.messages.size)
+        assertEquals("Hello", state.messages[0].content)
+        assertEquals("regenerated", state.messages[1].content)
+    }
+
+    @Test
+    fun `Regenerate truncates messages after target and re-sends`() = runTest(testDispatcher) {
+        coEvery { sendMessageUseCase.invoke(any(), any()) } returns Result.Success(successResult())
+
+        // Send first message
+        viewModel.onIntent(ChatIntent.SendMessage("Q1"))
+        advanceUntilIdle()
+        val q1Id = viewModel.uiState.value.messages[0].id
+
+        // Send second message
+        coEvery { sendMessageUseCase.invoke(any(), any()) } returns Result.Success(successResult())
+        viewModel.onIntent(ChatIntent.SendMessage("Q2"))
+        advanceUntilIdle()
+        assertEquals(4, viewModel.uiState.value.messages.size) // USER+ASSISTANT × 2
+
+        // Regenerate from Q1 — truncates Q2 and its response
+        coEvery { sendMessageUseCase.invoke(any(), any()) } returns Result.Success(successResult())
+        viewModel.onIntent(ChatIntent.Regenerate(q1Id))
+        advanceUntilIdle()
+
+        assertEquals(2, viewModel.uiState.value.messages.size)
+        assertEquals("Q1", viewModel.uiState.value.messages[0].content)
+    }
+
+    @Test
+    fun `Regenerate ignores when sending is true`() = runTest(testDispatcher) {
+        coEvery { sendMessageUseCase.invoke("msg1", any()) } coAnswers {
+            kotlinx.coroutines.delay(Long.MAX_VALUE)
+            Result.Success(successResult())
+        }
+
+        viewModel.onIntent(ChatIntent.SendMessage("msg1"))
+        advanceUntilIdle()
+        assertTrue(viewModel.uiState.value.sending)
+
+        val userMsgId = viewModel.uiState.value.messages[0].id
+        viewModel.onIntent(ChatIntent.Regenerate(userMsgId))
+        advanceUntilIdle()
+
+        assertEquals(1, viewModel.uiState.value.messages.size)
+    }
+
+    @Test
+    fun `Regenerate ignores when messageId not found`() = runTest(testDispatcher) {
+        coEvery { sendMessageUseCase.invoke(any(), any()) } returns Result.Success(successResult())
+        viewModel.onIntent(ChatIntent.SendMessage("Hello"))
+        advanceUntilIdle()
+
+        val stateBefore = viewModel.uiState.value
+        viewModel.onIntent(ChatIntent.Regenerate("nonexistent-id"))
+        advanceUntilIdle()
+
+        assertEquals(stateBefore.messages.size, viewModel.uiState.value.messages.size)
+    }
+
+    @Test
+    fun `Regenerate ignores when target message is not USER`() = runTest(testDispatcher) {
+        coEvery { sendMessageUseCase.invoke(any(), any()) } returns Result.Success(successResult())
+        viewModel.onIntent(ChatIntent.SendMessage("Hello"))
+        advanceUntilIdle()
+
+        val assistantMsgId = viewModel.uiState.value.messages[1].id
+        assertEquals(ChatRole.ASSISTANT, viewModel.uiState.value.messages[1].role)
+
+        viewModel.onIntent(ChatIntent.Regenerate(assistantMsgId))
+        advanceUntilIdle()
+
+        assertEquals(2, viewModel.uiState.value.messages.size)
+    }
+
+    // ── Cancel with Job ──
+
+    @Test
+    fun `Cancel stops in-flight send and resets state`() = runTest(testDispatcher) {
+        coEvery { sendMessageUseCase.invoke(any(), any()) } coAnswers {
+            kotlinx.coroutines.delay(Long.MAX_VALUE)
+            Result.Success(successResult())
+        }
+
+        viewModel.onIntent(ChatIntent.SendMessage("test"))
+        advanceUntilIdle()
+        assertTrue(viewModel.uiState.value.sending)
+
+        viewModel.onIntent(ChatIntent.Cancel)
+        advanceUntilIdle()
+
+        val state = viewModel.uiState.value
+        assertFalse(state.sending)
+        assertFalse(state.streaming)
+
+        val effects = coroutineScope { takeSideEffects(1) }
+        val toasts = effects.filterIsInstance<ChatSideEffect.ShowToast>()
+        assertTrue("cancel toast expected, got: $effects", toasts.any { it.message.contains("已取消") })
+    }
+
+    // ── regeneratingMessageId ──
+
+    @Test
+    fun `successful send clears regeneratingMessageId`() = runTest(testDispatcher) {
+        coEvery { sendMessageUseCase.invoke(any(), any()) } returns Result.Success(successResult())
+
+        viewModel.onIntent(ChatIntent.SendMessage("Hello"))
+        advanceUntilIdle()
+
+        assertNull(viewModel.uiState.value.regeneratingMessageId)
+    }
+
+    @Test
+    fun `failed send preserves regeneratingMessageId`() = runTest(testDispatcher) {
+        coEvery { sendMessageUseCase.invoke(any(), any()) } returns Result.Error(
+            ChatException(ChatError.NETWORK_ERROR)
+        )
+
+        viewModel.onIntent(ChatIntent.SendMessage("Hello"))
+        advanceUntilIdle()
+
+        assertNotNull(viewModel.uiState.value.regeneratingMessageId)
+        assertEquals(ChatError.NETWORK_ERROR, viewModel.uiState.value.error)
     }
 }

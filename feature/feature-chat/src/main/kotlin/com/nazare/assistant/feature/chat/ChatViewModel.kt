@@ -10,6 +10,7 @@ import com.nazare.assistant.network.ChatException
 import com.nazare.assistant.network.ErrorMapper
 import com.nazare.assistant.provider.ProviderRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -32,6 +33,8 @@ class ChatViewModel @Inject constructor(
     private val _sideEffect = Channel<ChatSideEffect>(Channel.BUFFERED)
     val sideEffect = _sideEffect.receiveAsFlow()
 
+    private var sendJob: Job? = null
+
     fun onIntent(intent: ChatIntent) {
         when (intent) {
             is ChatIntent.SendMessage -> sendMessage(intent.content)
@@ -44,23 +47,25 @@ class ChatViewModel @Inject constructor(
     private fun sendMessage(content: String) {
         if (_uiState.value.sending) return
 
-        viewModelScope.launch {
+        sendJob = viewModelScope.launch {
             _uiState.value = _uiState.value.copy(sending = true, error = null)
 
             val userMsg = ChatMessage(role = ChatRole.USER, content = content)
             _uiState.value = _uiState.value.copy(
-                messages = _uiState.value.messages + userMsg
+                messages = _uiState.value.messages + userMsg,
+                regeneratingMessageId = userMsg.id
             )
 
             when (val result = sendMessageUseCase(
                 content = content,
-                history = _uiState.value.messages.dropLast(1) // exclude just-added user msg
+                history = _uiState.value.messages.dropLast(1)
             )) {
                 is Result.Success -> {
                     val assistantMessage = result.data.message
                     _uiState.value = _uiState.value.copy(
                         messages = _uiState.value.messages + assistantMessage,
-                        sending = false
+                        sending = false,
+                        regeneratingMessageId = null
                     )
                 }
                 is Result.Error -> {
@@ -93,10 +98,27 @@ class ChatViewModel @Inject constructor(
     }
 
     private fun regenerate(messageId: String) {
-        // Sprint B: re-send the user message before this one
+        if (_uiState.value.sending) return
+
+        val messages = _uiState.value.messages
+        val targetIndex = messages.indexOfFirst { it.id == messageId }
+        if (targetIndex == -1) return
+
+        val userMsg = messages[targetIndex]
+        if (userMsg.role != ChatRole.USER) return
+
+        // Remove target and everything after it, then re-send
+        _uiState.value = _uiState.value.copy(
+            messages = messages.subList(0, targetIndex),
+            error = null
+        )
+
+        sendMessage(userMsg.content)
     }
 
     private fun cancel() {
+        sendJob?.cancel()
+        sendJob = null
         _uiState.value = _uiState.value.copy(sending = false, streaming = false)
         viewModelScope.launch {
             _sideEffect.send(ChatSideEffect.ShowToast("已取消"))

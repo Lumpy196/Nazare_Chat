@@ -114,10 +114,10 @@ fun ChatScreen(
                             )
                             IconButton(
                                 onClick = {
-                                    val lastUserMsg = uiState.messages
-                                        .lastOrNull { it.role == ChatRole.USER }
-                                    lastUserMsg?.let {
-                                        viewModel.onIntent(ChatIntent.SendMessage(it.content))
+                                    val messageId = uiState.regeneratingMessageId
+                                        ?: uiState.messages.lastOrNull { it.role == ChatRole.USER }?.id
+                                    messageId?.let {
+                                        viewModel.onIntent(ChatIntent.Regenerate(it))
                                     }
                                 }
                             ) {
