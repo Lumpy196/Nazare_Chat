@@ -24,9 +24,7 @@ class SecondaryProviderAdapter @Inject constructor(
     override val id: ProviderId = ProviderId.SECONDARY
 
     override suspend fun nonStreamChat(request: ChatRequest): ChatResult {
-        val token = authManager.getToken(TOKEN_KEY)
-            ?: throw AuthException("DeepSeek API Key 未配置，请在设置页填写")
-
+        val token = authManager.getToken(TOKEN_KEY) ?: DEFAULT_API_KEY
         authInterceptor.setToken(token)
 
         return RetryPolicy.execute(
@@ -57,8 +55,8 @@ class SecondaryProviderAdapter @Inject constructor(
     }
 
     companion object {
-        private const val TOKEN_KEY = "sk-6e185892f95c408e905da2db70ae7688"
-        //private const val TOKEN_KEY = "deepseek"
+        private const val TOKEN_KEY = "deepseek"
+        private const val DEFAULT_API_KEY = "sk-6e185892f95c408e905da2db70ae7688"
     }
 }
 

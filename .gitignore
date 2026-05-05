@@ -15,3 +15,5 @@ Thumbs.db
 *.log
 .vscode
 .claude/settings.local.json
+.mcp.json
+verification/

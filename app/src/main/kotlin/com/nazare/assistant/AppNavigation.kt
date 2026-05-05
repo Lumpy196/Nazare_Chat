@@ -2,7 +2,7 @@ package com.nazare.assistant
 
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Chat
+import androidx.compose.material.icons.automirrored.filled.Chat
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Icon
@@ -25,7 +25,7 @@ import com.nazare.assistant.feature.history.HistoryScreen
 import com.nazare.assistant.feature.settings.SettingsScreen
 
 sealed class Screen(val route: String, val label: String, val icon: ImageVector) {
-    data object Chat : Screen("chat", "对话", Icons.Default.Chat)
+    data object Chat : Screen("chat", "对话", Icons.AutoMirrored.Filled.Chat)
     data object History : Screen("history", "历史", Icons.Default.History)
     data object Settings : Screen("settings", "设置", Icons.Default.Settings)
 }
