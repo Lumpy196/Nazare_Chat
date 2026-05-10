@@ -15,6 +15,8 @@ class SendMessageUseCase @Inject constructor(
 ) {
     suspend operator fun invoke(
         content: String,
+        userMessageId: String,
+        conversationId: String,
         history: List<ChatMessage>
     ): Result<ChatResult> {
         val providerId = providerRepository.getCurrentProvider()
@@ -22,13 +24,22 @@ class SendMessageUseCase @Inject constructor(
             ProviderId.COPILOT -> "gpt-4.1"
             ProviderId.SECONDARY -> "deepseek-v4-flash"
         }
-        val userMessage = ChatMessage(role = ChatRole.USER, content = content)
+        val userMessage = ChatMessage(
+            id = userMessageId,
+            role = ChatRole.USER,
+            content = content
+        )
         val messages = history + userMessage
         val request = ChatRequest(
             messages = messages,
             providerId = providerId,
             model = model
         )
-        return chatRepository.sendMessage(providerId, request)
+        return chatRepository.sendMessage(
+            conversationId = conversationId,
+            providerId = providerId,
+            request = request,
+            userMessageId = userMessageId
+        )
     }
 }

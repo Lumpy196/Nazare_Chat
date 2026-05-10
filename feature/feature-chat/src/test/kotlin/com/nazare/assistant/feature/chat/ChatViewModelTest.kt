@@ -1,6 +1,11 @@
 package com.nazare.assistant.feature.chat
 
+import androidx.lifecycle.SavedStateHandle
 import com.nazare.assistant.common.Result
+import com.nazare.assistant.database.dao.ConversationDao
+import com.nazare.assistant.database.dao.MessageDao
+import com.nazare.assistant.database.entity.ConversationEntity
+import com.nazare.assistant.database.entity.MessageEntity
 import com.nazare.assistant.model.ChatError
 import com.nazare.assistant.model.ChatMessage
 import com.nazare.assistant.model.ChatResult
@@ -35,19 +40,35 @@ import org.junit.Test
 @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
 class ChatViewModelTest {
 
+    private lateinit var savedStateHandle: SavedStateHandle
     private lateinit var sendMessageUseCase: SendMessageUseCase
     private lateinit var providerRepository: ProviderRepository
+    private lateinit var conversationDao: ConversationDao
+    private lateinit var messageDao: MessageDao
     private lateinit var viewModel: ChatViewModel
     private val testDispatcher = StandardTestDispatcher()
 
     @Before
     fun setup() {
         Dispatchers.setMain(testDispatcher)
+        savedStateHandle = mockk()
         sendMessageUseCase = mockk()
         providerRepository = mockk()
+        conversationDao = mockk()
+        messageDao = mockk()
+
+        every { savedStateHandle.get<String>("conversationId") } returns null
         every { providerRepository.getCurrentProvider() } returns ProviderId.SECONDARY
+        coEvery { conversationDao.getRecent() } returns null
         coJustRun { providerRepository.switchProvider(any()) }
-        viewModel = ChatViewModel(sendMessageUseCase, providerRepository)
+        coJustRun { conversationDao.insert(any()) }
+        coJustRun { messageDao.insert(any()) }
+        coJustRun { messageDao.update(any(), any(), any()) }
+
+        viewModel = ChatViewModel(
+            savedStateHandle, sendMessageUseCase, providerRepository,
+            conversationDao, messageDao
+        )
     }
 
     @After
@@ -68,7 +89,10 @@ class ChatViewModelTest {
     @Test
     fun `initial state uses provider from repository`() = runTest(testDispatcher) {
         every { providerRepository.getCurrentProvider() } returns ProviderId.COPILOT
-        val vm = ChatViewModel(sendMessageUseCase, providerRepository)
+        val vm = ChatViewModel(
+            savedStateHandle, sendMessageUseCase, providerRepository,
+            conversationDao, messageDao
+        )
 
         advanceUntilIdle()
         val state = vm.uiState.value
@@ -84,11 +108,69 @@ class ChatViewModelTest {
         assertNull(state.error)
     }
 
+    // ── Conversation loading ──
+
+    @Test
+    fun `loads most recent conversation from database`() = runTest(testDispatcher) {
+        val conv = ConversationEntity("conv-1", "Test Chat", 1000L, "SECONDARY")
+        val msg = MessageEntity("msg-1", "conv-1", "user", "Hello", "success", 500L)
+        coEvery { conversationDao.getRecent() } returns conv
+        coEvery { messageDao.getByConversationOnce("conv-1") } returns listOf(msg)
+
+        val vm = ChatViewModel(
+            savedStateHandle, sendMessageUseCase, providerRepository,
+            conversationDao, messageDao
+        )
+        advanceUntilIdle()
+
+        val state = vm.uiState.value
+        assertEquals("conv-1", state.conversationId)
+        assertEquals("Test Chat", state.conversationTitle)
+        assertEquals(1, state.messages.size)
+        assertEquals("Hello", state.messages[0].content)
+    }
+
+    @Test
+    fun `loads specific conversation from navigation argument`() = runTest(testDispatcher) {
+        every { savedStateHandle.get<String>("conversationId") } returns "conv-nav"
+        val conv = ConversationEntity("conv-nav", "Nav Chat", 2000L, "COPILOT")
+        val msg = MessageEntity("msg-nav", "conv-nav", "assistant", "Hi", "success", 600L)
+        coEvery { conversationDao.getById("conv-nav") } returns conv
+        coEvery { messageDao.getByConversationOnce("conv-nav") } returns listOf(msg)
+
+        val vm = ChatViewModel(
+            savedStateHandle, sendMessageUseCase, providerRepository,
+            conversationDao, messageDao
+        )
+        advanceUntilIdle()
+
+        val state = vm.uiState.value
+        assertEquals("conv-nav", state.conversationId)
+        assertEquals("Nav Chat", state.conversationTitle)
+        assertEquals(1, state.messages.size)
+        assertEquals("Hi", state.messages[0].content)
+    }
+
+    @Test
+    fun `empty database shows fresh state`() = runTest(testDispatcher) {
+        coEvery { conversationDao.getRecent() } returns null
+
+        val vm = ChatViewModel(
+            savedStateHandle, sendMessageUseCase, providerRepository,
+            conversationDao, messageDao
+        )
+        advanceUntilIdle()
+
+        val state = vm.uiState.value
+        assertNull(state.conversationId)
+        assertTrue(state.messages.isEmpty())
+    }
+
     // ── SendMessage: guard ──
 
     @Test
     fun `second SendMessage is ignored while sending`() = runTest(testDispatcher) {
-        coEvery { sendMessageUseCase.invoke("msg1", any()) } coAnswers {
+        coEvery { sendMessageUseCase.invoke("msg1", any(), any(), any()) } coAnswers {
             kotlinx.coroutines.delay(Long.MAX_VALUE)
             Result.Success(successResult())
         }
@@ -100,7 +182,7 @@ class ChatViewModelTest {
         assertTrue("expected sending=true", midState.sending)
         assertEquals(1, midState.messages.size)
 
-        coEvery { sendMessageUseCase.invoke("msg2", any()) } returns Result.Success(successResult())
+        coEvery { sendMessageUseCase.invoke("msg2", any(), any(), any()) } returns Result.Success(successResult())
         viewModel.onIntent(ChatIntent.SendMessage("msg2"))
         advanceUntilIdle()
 
@@ -112,7 +194,7 @@ class ChatViewModelTest {
 
     @Test
     fun `SendMessage success adds USER then ASSISTANT and clears sending`() = runTest(testDispatcher) {
-        coEvery { sendMessageUseCase.invoke(any(), any()) } returns Result.Success(successResult())
+        coEvery { sendMessageUseCase.invoke(any(), any(), any(), any()) } returns Result.Success(successResult())
 
         viewModel.onIntent(ChatIntent.SendMessage("Hello"))
         advanceUntilIdle()
@@ -126,11 +208,47 @@ class ChatViewModelTest {
         assertEquals(ChatRole.ASSISTANT, state.messages[1].role)
     }
 
+    // ── SendMessage: conversation creation ──
+
+    @Test
+    fun `sendMessage creates conversation when conversationId is null`() = runTest(testDispatcher) {
+        coEvery { sendMessageUseCase.invoke(any(), any(), any(), any()) } returns Result.Success(successResult())
+
+        assertNull(viewModel.uiState.value.conversationId)
+        viewModel.onIntent(ChatIntent.SendMessage("Hello"))
+        advanceUntilIdle()
+
+        val state = viewModel.uiState.value
+        assertNotNull(state.conversationId)
+        assertEquals("新对话", state.conversationTitle)
+        coVerify { conversationDao.insert(any()) }
+    }
+
+    @Test
+    fun `sendMessage reuses existing conversation`() = runTest(testDispatcher) {
+        val conv = ConversationEntity("existing-id", "My Chat", 1000L, "SECONDARY")
+        coEvery { conversationDao.getRecent() } returns conv
+        coEvery { messageDao.getByConversationOnce("existing-id") } returns emptyList()
+
+        val vm = ChatViewModel(
+            savedStateHandle, sendMessageUseCase, providerRepository,
+            conversationDao, messageDao
+        )
+        advanceUntilIdle()
+        assertEquals("existing-id", vm.uiState.value.conversationId)
+
+        coEvery { sendMessageUseCase.invoke(any(), any(), any(), any()) } returns Result.Success(successResult())
+        vm.onIntent(ChatIntent.SendMessage("Hello"))
+        advanceUntilIdle()
+
+        assertEquals("existing-id", vm.uiState.value.conversationId)
+    }
+
     // ── SendMessage: error — AUTH_FAILED ──
 
     @Test
     fun `AUTH_FAILED sets error and emits side effects`() = runTest(testDispatcher) {
-        coEvery { sendMessageUseCase.invoke(any(), any()) } returns Result.Error(
+        coEvery { sendMessageUseCase.invoke(any(), any(), any(), any()) } returns Result.Error(
             ChatException(ChatError.AUTH_FAILED)
         )
 
@@ -152,7 +270,7 @@ class ChatViewModelTest {
 
     @Test
     fun `RATE_LIMITED sets error and emits rate limit toast`() = runTest(testDispatcher) {
-        coEvery { sendMessageUseCase.invoke(any(), any()) } returns Result.Error(
+        coEvery { sendMessageUseCase.invoke(any(), any(), any(), any()) } returns Result.Error(
             ChatException(ChatError.RATE_LIMITED)
         )
 
@@ -170,7 +288,7 @@ class ChatViewModelTest {
 
     @Test
     fun `NETWORK_ERROR shows toast with description`() = runTest(testDispatcher) {
-        coEvery { sendMessageUseCase.invoke(any(), any()) } returns Result.Error(
+        coEvery { sendMessageUseCase.invoke(any(), any(), any(), any()) } returns Result.Error(
             ChatException(ChatError.NETWORK_ERROR)
         )
 
@@ -187,7 +305,7 @@ class ChatViewModelTest {
 
     @Test
     fun `unknown throwable falls through ErrorMapper`() = runTest(testDispatcher) {
-        coEvery { sendMessageUseCase.invoke(any(), any()) } returns Result.Error(
+        coEvery { sendMessageUseCase.invoke(any(), any(), any(), any()) } returns Result.Error(
             IllegalStateException("unexpected")
         )
 
@@ -223,7 +341,10 @@ class ChatViewModelTest {
     @Test
     fun `SwitchProvider toggles from SECONDARY to COPILOT`() = runTest(testDispatcher) {
         every { providerRepository.getCurrentProvider() } returns ProviderId.SECONDARY
-        val vm = ChatViewModel(sendMessageUseCase, providerRepository)
+        val vm = ChatViewModel(
+            savedStateHandle, sendMessageUseCase, providerRepository,
+            conversationDao, messageDao
+        )
 
         vm.onIntent(ChatIntent.SwitchProvider)
         advanceUntilIdle()
@@ -235,7 +356,10 @@ class ChatViewModelTest {
     @Test
     fun `SwitchProvider toggles from COPILOT to SECONDARY`() = runTest(testDispatcher) {
         every { providerRepository.getCurrentProvider() } returns ProviderId.COPILOT
-        val vm = ChatViewModel(sendMessageUseCase, providerRepository)
+        val vm = ChatViewModel(
+            savedStateHandle, sendMessageUseCase, providerRepository,
+            conversationDao, messageDao
+        )
 
         vm.onIntent(ChatIntent.SwitchProvider)
         advanceUntilIdle()
@@ -258,14 +382,14 @@ class ChatViewModelTest {
 
     @Test
     fun `new send clears previous error`() = runTest(testDispatcher) {
-        coEvery { sendMessageUseCase.invoke(any(), any()) } returns Result.Error(
+        coEvery { sendMessageUseCase.invoke(any(), any(), any(), any()) } returns Result.Error(
             ChatException(ChatError.NETWORK_ERROR)
         )
         viewModel.onIntent(ChatIntent.SendMessage("fail"))
         advanceUntilIdle()
         assertEquals(ChatError.NETWORK_ERROR, viewModel.uiState.value.error)
 
-        coEvery { sendMessageUseCase.invoke(any(), any()) } returns Result.Success(successResult())
+        coEvery { sendMessageUseCase.invoke(any(), any(), any(), any()) } returns Result.Success(successResult())
         viewModel.onIntent(ChatIntent.SendMessage("retry"))
         advanceUntilIdle()
 
@@ -277,7 +401,7 @@ class ChatViewModelTest {
 
     @Test
     fun `Regenerate re-sends target user message`() = runTest(testDispatcher) {
-        coEvery { sendMessageUseCase.invoke(any(), any()) } returns Result.Success(successResult())
+        coEvery { sendMessageUseCase.invoke(any(), any(), any(), any()) } returns Result.Success(successResult())
 
         viewModel.onIntent(ChatIntent.SendMessage("Hello"))
         advanceUntilIdle()
@@ -285,7 +409,7 @@ class ChatViewModelTest {
         val userMsgId = viewModel.uiState.value.messages[0].id
         assertEquals(ChatRole.USER, viewModel.uiState.value.messages[0].role)
 
-        coEvery { sendMessageUseCase.invoke(any(), any()) } returns Result.Success(
+        coEvery { sendMessageUseCase.invoke(any(), any(), any(), any()) } returns Result.Success(
             ChatResult(message = ChatMessage(ChatRole.ASSISTANT, "regenerated"))
         )
         viewModel.onIntent(ChatIntent.Regenerate(userMsgId))
@@ -300,7 +424,7 @@ class ChatViewModelTest {
 
     @Test
     fun `Regenerate truncates messages after target and re-sends`() = runTest(testDispatcher) {
-        coEvery { sendMessageUseCase.invoke(any(), any()) } returns Result.Success(successResult())
+        coEvery { sendMessageUseCase.invoke(any(), any(), any(), any()) } returns Result.Success(successResult())
 
         // Send first message
         viewModel.onIntent(ChatIntent.SendMessage("Q1"))
@@ -308,13 +432,13 @@ class ChatViewModelTest {
         val q1Id = viewModel.uiState.value.messages[0].id
 
         // Send second message
-        coEvery { sendMessageUseCase.invoke(any(), any()) } returns Result.Success(successResult())
+        coEvery { sendMessageUseCase.invoke(any(), any(), any(), any()) } returns Result.Success(successResult())
         viewModel.onIntent(ChatIntent.SendMessage("Q2"))
         advanceUntilIdle()
         assertEquals(4, viewModel.uiState.value.messages.size) // USER+ASSISTANT × 2
 
         // Regenerate from Q1 — truncates Q2 and its response
-        coEvery { sendMessageUseCase.invoke(any(), any()) } returns Result.Success(successResult())
+        coEvery { sendMessageUseCase.invoke(any(), any(), any(), any()) } returns Result.Success(successResult())
         viewModel.onIntent(ChatIntent.Regenerate(q1Id))
         advanceUntilIdle()
 
@@ -324,7 +448,7 @@ class ChatViewModelTest {
 
     @Test
     fun `Regenerate ignores when sending is true`() = runTest(testDispatcher) {
-        coEvery { sendMessageUseCase.invoke("msg1", any()) } coAnswers {
+        coEvery { sendMessageUseCase.invoke("msg1", any(), any(), any()) } coAnswers {
             kotlinx.coroutines.delay(Long.MAX_VALUE)
             Result.Success(successResult())
         }
@@ -342,7 +466,7 @@ class ChatViewModelTest {
 
     @Test
     fun `Regenerate ignores when messageId not found`() = runTest(testDispatcher) {
-        coEvery { sendMessageUseCase.invoke(any(), any()) } returns Result.Success(successResult())
+        coEvery { sendMessageUseCase.invoke(any(), any(), any(), any()) } returns Result.Success(successResult())
         viewModel.onIntent(ChatIntent.SendMessage("Hello"))
         advanceUntilIdle()
 
@@ -355,7 +479,7 @@ class ChatViewModelTest {
 
     @Test
     fun `Regenerate ignores when target message is not USER`() = runTest(testDispatcher) {
-        coEvery { sendMessageUseCase.invoke(any(), any()) } returns Result.Success(successResult())
+        coEvery { sendMessageUseCase.invoke(any(), any(), any(), any()) } returns Result.Success(successResult())
         viewModel.onIntent(ChatIntent.SendMessage("Hello"))
         advanceUntilIdle()
 
@@ -372,7 +496,7 @@ class ChatViewModelTest {
 
     @Test
     fun `Cancel stops in-flight send and resets state`() = runTest(testDispatcher) {
-        coEvery { sendMessageUseCase.invoke(any(), any()) } coAnswers {
+        coEvery { sendMessageUseCase.invoke(any(), any(), any(), any()) } coAnswers {
             kotlinx.coroutines.delay(Long.MAX_VALUE)
             Result.Success(successResult())
         }
@@ -397,7 +521,7 @@ class ChatViewModelTest {
 
     @Test
     fun `successful send clears regeneratingMessageId`() = runTest(testDispatcher) {
-        coEvery { sendMessageUseCase.invoke(any(), any()) } returns Result.Success(successResult())
+        coEvery { sendMessageUseCase.invoke(any(), any(), any(), any()) } returns Result.Success(successResult())
 
         viewModel.onIntent(ChatIntent.SendMessage("Hello"))
         advanceUntilIdle()
@@ -407,7 +531,7 @@ class ChatViewModelTest {
 
     @Test
     fun `failed send preserves regeneratingMessageId`() = runTest(testDispatcher) {
-        coEvery { sendMessageUseCase.invoke(any(), any()) } returns Result.Error(
+        coEvery { sendMessageUseCase.invoke(any(), any(), any(), any()) } returns Result.Error(
             ChatException(ChatError.NETWORK_ERROR)
         )
 

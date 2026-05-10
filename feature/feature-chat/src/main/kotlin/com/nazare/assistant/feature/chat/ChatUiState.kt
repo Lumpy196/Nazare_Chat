@@ -10,5 +10,7 @@ data class ChatUiState(
     val streaming: Boolean = false,
     val error: ChatError? = null,
     val activeProvider: ProviderId = ProviderId.COPILOT,
-    val regeneratingMessageId: String? = null
+    val regeneratingMessageId: String? = null,
+    val conversationId: String? = null,
+    val conversationTitle: String = ""
 )

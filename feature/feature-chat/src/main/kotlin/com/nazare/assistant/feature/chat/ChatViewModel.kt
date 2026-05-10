@@ -1,8 +1,11 @@
 package com.nazare.assistant.feature.chat
 
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.nazare.assistant.common.Result
+import com.nazare.assistant.database.dao.ConversationDao
+import com.nazare.assistant.database.dao.MessageDao
 import com.nazare.assistant.model.ChatMessage
 import com.nazare.assistant.model.ChatRole
 import com.nazare.assistant.model.ProviderId
@@ -21,8 +24,11 @@ import javax.inject.Inject
 
 @HiltViewModel
 class ChatViewModel @Inject constructor(
+    private val savedStateHandle: SavedStateHandle,
     private val sendMessageUseCase: SendMessageUseCase,
-    private val providerRepository: ProviderRepository
+    private val providerRepository: ProviderRepository,
+    private val conversationDao: ConversationDao,
+    private val messageDao: MessageDao
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(
@@ -35,12 +41,47 @@ class ChatViewModel @Inject constructor(
 
     private var sendJob: Job? = null
 
+    init {
+        val navigationConvId = savedStateHandle.get<String>("conversationId")
+        if (navigationConvId != null) {
+            viewModelScope.launch { loadConversation(navigationConvId) }
+        } else {
+            viewModelScope.launch {
+                val recent = conversationDao.getRecent()
+                if (recent != null) {
+                    _uiState.value = _uiState.value.copy(
+                        conversationId = recent.id,
+                        conversationTitle = recent.title
+                    )
+                    val messages = messageDao.getByConversationOnce(recent.id)
+                    _uiState.value = _uiState.value.copy(
+                        messages = messages.map { it.toChatMessage() }
+                    )
+                }
+            }
+        }
+    }
+
     fun onIntent(intent: ChatIntent) {
         when (intent) {
             is ChatIntent.SendMessage -> sendMessage(intent.content)
             is ChatIntent.Regenerate -> regenerate(intent.messageId)
             is ChatIntent.Cancel -> cancel()
             is ChatIntent.SwitchProvider -> switchProvider()
+        }
+    }
+
+    fun loadConversation(conversationId: String) {
+        viewModelScope.launch {
+            val conversation = conversationDao.getById(conversationId) ?: return@launch
+            _uiState.value = _uiState.value.copy(
+                conversationId = conversation.id,
+                conversationTitle = conversation.title
+            )
+            val messages = messageDao.getByConversationOnce(conversationId)
+            _uiState.value = _uiState.value.copy(
+                messages = messages.map { it.toChatMessage() }
+            )
         }
     }
 
@@ -51,13 +92,19 @@ class ChatViewModel @Inject constructor(
             _uiState.value = _uiState.value.copy(sending = true, error = null)
 
             val userMsg = ChatMessage(role = ChatRole.USER, content = content)
+
+            val conversationId = ensureConversation()
+
             _uiState.value = _uiState.value.copy(
                 messages = _uiState.value.messages + userMsg,
-                regeneratingMessageId = userMsg.id
+                regeneratingMessageId = userMsg.id,
+                conversationId = conversationId
             )
 
             when (val result = sendMessageUseCase(
                 content = content,
+                userMessageId = userMsg.id,
+                conversationId = conversationId,
                 history = _uiState.value.messages.dropLast(1)
             )) {
                 is Result.Success -> {
@@ -95,6 +142,26 @@ class ChatViewModel @Inject constructor(
                 is Result.Loading -> { /* no-op */ }
             }
         }
+    }
+
+    private suspend fun ensureConversation(): String {
+        var convId = _uiState.value.conversationId
+        if (convId == null) {
+            val providerId = providerRepository.getCurrentProvider()
+            val conv = com.nazare.assistant.database.entity.ConversationEntity(
+                id = java.util.UUID.randomUUID().toString(),
+                title = "新对话",
+                updatedAt = System.currentTimeMillis(),
+                providerId = providerId.name
+            )
+            conversationDao.insert(conv)
+            convId = conv.id
+            _uiState.value = _uiState.value.copy(
+                conversationId = convId,
+                conversationTitle = conv.title
+            )
+        }
+        return convId
     }
 
     private fun regenerate(messageId: String) {

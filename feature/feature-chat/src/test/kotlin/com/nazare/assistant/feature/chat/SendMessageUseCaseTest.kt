@@ -38,9 +38,9 @@ class SendMessageUseCaseTest {
     @Test
     fun `happy path builds request with user content and returns ChatResult`() = runTest {
         every { providerRepository.getCurrentProvider() } returns ProviderId.SECONDARY
-        coEvery { chatRepository.sendMessage(any(), any()) } returns Result.Success(successResult())
+        coEvery { chatRepository.sendMessage(any(), any(), any(), any()) } returns Result.Success(successResult())
 
-        val result = useCase("Hi there", emptyList())
+        val result = useCase("Hi there", "test-msg-id", "test-conv-id", emptyList())
 
         assertTrue(result is Result.Success)
         val data = (result as Result.Success).data
@@ -50,24 +50,26 @@ class SendMessageUseCaseTest {
     @Test
     fun `resolves provider from ProviderRepository`() = runTest {
         every { providerRepository.getCurrentProvider() } returns ProviderId.COPILOT
-        coEvery { chatRepository.sendMessage(any(), any()) } returns Result.Success(successResult())
+        coEvery { chatRepository.sendMessage(any(), any(), any(), any()) } returns Result.Success(successResult())
 
-        useCase("Hi", emptyList())
+        useCase("Hi", "test-msg-id", "test-conv-id", emptyList())
 
-        coVerify { chatRepository.sendMessage(ProviderId.COPILOT, any()) }
+        coVerify { chatRepository.sendMessage(any(), ProviderId.COPILOT, any(), any()) }
     }
 
     @Test
     fun `selects model gpt-4_1 for COPILOT`() = runTest {
         every { providerRepository.getCurrentProvider() } returns ProviderId.COPILOT
-        coEvery { chatRepository.sendMessage(any(), any()) } returns Result.Success(successResult())
+        coEvery { chatRepository.sendMessage(any(), any(), any(), any()) } returns Result.Success(successResult())
 
-        useCase("Hi", emptyList())
+        useCase("Hi", "test-msg-id", "test-conv-id", emptyList())
 
         coVerify {
             chatRepository.sendMessage(
                 any(),
-                match { request -> request.model == "gpt-4.1" }
+                any(),
+                match { request -> request.model == "gpt-4.1" },
+                any()
             )
         }
     }
@@ -75,14 +77,16 @@ class SendMessageUseCaseTest {
     @Test
     fun `selects model deepseek-v4-flash for SECONDARY`() = runTest {
         every { providerRepository.getCurrentProvider() } returns ProviderId.SECONDARY
-        coEvery { chatRepository.sendMessage(any(), any()) } returns Result.Success(successResult())
+        coEvery { chatRepository.sendMessage(any(), any(), any(), any()) } returns Result.Success(successResult())
 
-        useCase("Hi", emptyList())
+        useCase("Hi", "test-msg-id", "test-conv-id", emptyList())
 
         coVerify {
             chatRepository.sendMessage(
                 any(),
-                match { request -> request.model == "deepseek-v4-flash" }
+                any(),
+                match { request -> request.model == "deepseek-v4-flash" },
+                any()
             )
         }
     }
@@ -90,16 +94,17 @@ class SendMessageUseCaseTest {
     @Test
     fun `includes history messages in request`() = runTest {
         every { providerRepository.getCurrentProvider() } returns ProviderId.SECONDARY
-        coEvery { chatRepository.sendMessage(any(), any()) } returns Result.Success(successResult())
+        coEvery { chatRepository.sendMessage(any(), any(), any(), any()) } returns Result.Success(successResult())
         val history = listOf(
             ChatMessage(ChatRole.USER, "Q1"),
             ChatMessage(ChatRole.ASSISTANT, "A1")
         )
 
-        useCase("Q2", history)
+        useCase("Q2", "test-msg-id", "test-conv-id", history)
 
         coVerify {
             chatRepository.sendMessage(
+                any(),
                 any(),
                 match { request ->
                     request.messages.size == 3 &&
@@ -107,7 +112,8 @@ class SendMessageUseCaseTest {
                     request.messages[1].content == "A1" &&
                     request.messages[2].content == "Q2" &&
                     request.messages[2].role == ChatRole.USER
-                }
+                },
+                any()
             )
         }
     }
@@ -116,9 +122,9 @@ class SendMessageUseCaseTest {
     fun `propagates ChatException from ChatRepository`() = runTest {
         every { providerRepository.getCurrentProvider() } returns ProviderId.SECONDARY
         val chatError = ChatException(ChatError.NETWORK_ERROR)
-        coEvery { chatRepository.sendMessage(any(), any()) } returns Result.Error(chatError)
+        coEvery { chatRepository.sendMessage(any(), any(), any(), any()) } returns Result.Error(chatError)
 
-        val result = useCase("Hi", emptyList())
+        val result = useCase("Hi", "test-msg-id", "test-conv-id", emptyList())
 
         assertTrue(result is Result.Error)
         val throwable = (result as Result.Error).throwable
@@ -129,18 +135,20 @@ class SendMessageUseCaseTest {
     @Test
     fun `empty history produces single user message`() = runTest {
         every { providerRepository.getCurrentProvider() } returns ProviderId.SECONDARY
-        coEvery { chatRepository.sendMessage(any(), any()) } returns Result.Success(successResult())
+        coEvery { chatRepository.sendMessage(any(), any(), any(), any()) } returns Result.Success(successResult())
 
-        useCase("Solo", emptyList())
+        useCase("Solo", "test-msg-id", "test-conv-id", emptyList())
 
         coVerify {
             chatRepository.sendMessage(
+                any(),
                 any(),
                 match { request ->
                     request.messages.size == 1 &&
                     request.messages[0].role == ChatRole.USER &&
                     request.messages[0].content == "Solo"
-                }
+                },
+                any()
             )
         }
     }

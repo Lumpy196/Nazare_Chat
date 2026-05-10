@@ -1,7 +1,12 @@
 package com.nazare.assistant.feature.chat
 
 import com.nazare.assistant.common.Result
+import com.nazare.assistant.database.dao.ConversationDao
+import com.nazare.assistant.database.dao.MessageDao
+import com.nazare.assistant.database.entity.ConversationEntity
+import com.nazare.assistant.database.entity.MessageEntity
 import com.nazare.assistant.model.ChatEvent
+import com.nazare.assistant.model.ChatMessage
 import com.nazare.assistant.model.ChatRequest
 import com.nazare.assistant.model.ChatResult
 import com.nazare.assistant.model.ProviderId
@@ -14,15 +19,60 @@ import javax.inject.Singleton
 
 @Singleton
 class ChatRepository @Inject constructor(
-    private val providerFactory: ProviderFactory
+    private val providerFactory: ProviderFactory,
+    private val conversationDao: ConversationDao,
+    private val messageDao: MessageDao
 ) {
 
-    suspend fun sendMessage(providerId: ProviderId, request: ChatRequest): Result<ChatResult> {
+    suspend fun sendMessage(
+        conversationId: String,
+        providerId: ProviderId,
+        request: ChatRequest,
+        userMessageId: String
+    ): Result<ChatResult> {
+        val userContent = request.messages.last().content
         return try {
+            // 1. Persist user message as SENDING
+            messageDao.insert(
+                MessageEntity(
+                    id = userMessageId,
+                    conversationId = conversationId,
+                    role = "user",
+                    content = userContent,
+                    status = "sending",
+                    createdAt = System.currentTimeMillis()
+                )
+            )
+
+            // 2. Call provider API
             val provider = providerFactory.select(providerId)
             val result = provider.nonStreamChat(request)
+
+            // 3. Update user message to SUCCESS
+            messageDao.update(userMessageId, userContent, "success")
+
+            // 4. Persist assistant message
+            messageDao.insert(
+                MessageEntity(
+                    id = result.message.id,
+                    conversationId = conversationId,
+                    role = "assistant",
+                    content = result.message.content,
+                    status = "success",
+                    createdAt = System.currentTimeMillis()
+                )
+            )
+
+            // 5. Update conversation timestamp (use update, not insert, to avoid
+            //    REPLACE triggering ON DELETE CASCADE on messages)
+            conversationDao.getById(conversationId)?.let { conv ->
+                conversationDao.update(conv.copy(updatedAt = System.currentTimeMillis()))
+            }
+
             Result.Success(result)
         } catch (e: Exception) {
+            // 6. On failure, update user message to ERROR
+            messageDao.update(userMessageId, userContent, "error")
             val chatError = ErrorMapper.map(e)
             Result.Error(ChatException(chatError))
         }
@@ -32,4 +82,24 @@ class ChatRepository @Inject constructor(
         val provider = providerFactory.select(providerId)
         return provider.streamChat(request)
     }
+
+    suspend fun createConversation(providerId: ProviderId, title: String = "新对话"): ConversationEntity {
+        val conversation = ConversationEntity(
+            id = java.util.UUID.randomUUID().toString(),
+            title = title,
+            updatedAt = System.currentTimeMillis(),
+            providerId = providerId.name
+        )
+        conversationDao.insert(conversation)
+        return conversation
+    }
+
+    suspend fun loadMessages(conversationId: String): List<ChatMessage> =
+        messageDao.getByConversationOnce(conversationId).map { it.toChatMessage() }
+
+    suspend fun getRecentConversation(): ConversationEntity? =
+        conversationDao.getRecent()
+
+    suspend fun getConversation(id: String): ConversationEntity? =
+        conversationDao.getById(id)
 }

@@ -2,6 +2,7 @@ package com.nazare.assistant.database
 
 import android.content.Context
 import androidx.room.Room
+import androidx.room.RoomDatabase
 import com.nazare.assistant.database.dao.ConversationDao
 import com.nazare.assistant.database.dao.MessageDao
 import com.nazare.assistant.database.dao.ProviderConfigDao
@@ -25,7 +26,19 @@ object DatabaseModule {
             context,
             AppDatabase::class.java,
             "nazare_assistant.db"
-        ).build()
+        )
+            .setJournalMode(RoomDatabase.JournalMode.TRUNCATE)
+            .addCallback(object : RoomDatabase.Callback() {
+                override fun onOpen(db: androidx.sqlite.db.SupportSQLiteDatabase) {
+                    super.onOpen(db)
+                    val cursor = db.query("PRAGMA journal_mode")
+                    if (cursor.moveToFirst()) {
+                        android.util.Log.d("DatabaseModule", "Journal mode: ${cursor.getString(0)}")
+                    }
+                    cursor.close()
+                }
+            })
+            .build()
     }
 
     @Provides
