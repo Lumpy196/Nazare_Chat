@@ -1,21 +1,22 @@
 package com.nazare.assistant.observability
 
 import android.util.Log
+import com.nazare.assistant.common.NazareLog
 import javax.inject.Inject
 import javax.inject.Singleton
 
 @Singleton
-class NazareLogger @Inject constructor() {
+class NazareLogger @Inject constructor() : NazareLog {
 
-    fun d(tag: String, requestId: String, message: String) {
-        Log.d(tag, "[$requestId] $message")
+    override fun d(tag: String, message: String) {
+        Log.d(tag, message)
     }
 
-    fun w(tag: String, requestId: String, message: String, throwable: Throwable? = null) {
-        Log.w(tag, "[$requestId] $message", throwable)
+    override fun w(tag: String, message: String, throwable: Throwable?) {
+        Log.w(tag, message, throwable)
     }
 
-    fun e(tag: String, requestId: String, message: String, throwable: Throwable? = null) {
-        Log.e(tag, "[$requestId] $message", throwable)
+    override fun e(tag: String, message: String, throwable: Throwable?) {
+        Log.e(tag, message, throwable)
     }
 }

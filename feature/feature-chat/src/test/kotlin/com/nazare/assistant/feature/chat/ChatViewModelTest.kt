@@ -76,9 +76,7 @@ class ChatViewModelTest {
         Dispatchers.resetMain()
     }
 
-    private fun successResult() = ChatResult(
-        message = ChatMessage(ChatRole.ASSISTANT, "AI response")
-    )
+    private fun successResult() = TestFixtures.testResult(content = "AI response")
 
     private suspend fun takeSideEffects(count: Int): List<ChatSideEffect> {
         return viewModel.sideEffect.take(count).toList(mutableListOf())
@@ -112,8 +110,8 @@ class ChatViewModelTest {
 
     @Test
     fun `loads most recent conversation from database`() = runTest(testDispatcher) {
-        val conv = ConversationEntity("conv-1", "Test Chat", 1000L, "SECONDARY")
-        val msg = MessageEntity("msg-1", "conv-1", "user", "Hello", "success", 500L)
+        val conv = TestFixtures.testConversation()
+        val msg = TestFixtures.testMessageEntity()
         coEvery { conversationDao.getRecent() } returns conv
         coEvery { messageDao.getByConversationOnce("conv-1") } returns listOf(msg)
 
@@ -133,8 +131,8 @@ class ChatViewModelTest {
     @Test
     fun `loads specific conversation from navigation argument`() = runTest(testDispatcher) {
         every { savedStateHandle.get<String>("conversationId") } returns "conv-nav"
-        val conv = ConversationEntity("conv-nav", "Nav Chat", 2000L, "COPILOT")
-        val msg = MessageEntity("msg-nav", "conv-nav", "assistant", "Hi", "success", 600L)
+        val conv = TestFixtures.testConversation(id = "conv-nav", title = "Nav Chat", updatedAt = 2000L, providerId = "COPILOT")
+        val msg = TestFixtures.testMessageEntity(id = "msg-nav", conversationId = "conv-nav", role = "assistant", content = "Hi", createdAt = 600L)
         coEvery { conversationDao.getById("conv-nav") } returns conv
         coEvery { messageDao.getByConversationOnce("conv-nav") } returns listOf(msg)
 
@@ -226,7 +224,7 @@ class ChatViewModelTest {
 
     @Test
     fun `sendMessage reuses existing conversation`() = runTest(testDispatcher) {
-        val conv = ConversationEntity("existing-id", "My Chat", 1000L, "SECONDARY")
+        val conv = TestFixtures.testConversation(id = "existing-id", title = "My Chat")
         coEvery { conversationDao.getRecent() } returns conv
         coEvery { messageDao.getByConversationOnce("existing-id") } returns emptyList()
 

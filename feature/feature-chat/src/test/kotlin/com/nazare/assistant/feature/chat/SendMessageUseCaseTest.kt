@@ -31,9 +31,7 @@ class SendMessageUseCaseTest {
         useCase = SendMessageUseCase(chatRepository, providerRepository)
     }
 
-    private fun successResult() = ChatResult(
-        message = ChatMessage(ChatRole.ASSISTANT, "Hello back!")
-    )
+    private fun successResult() = TestFixtures.testResult(content = "Hello back!")
 
     @Test
     fun `happy path builds request with user content and returns ChatResult`() = runTest {

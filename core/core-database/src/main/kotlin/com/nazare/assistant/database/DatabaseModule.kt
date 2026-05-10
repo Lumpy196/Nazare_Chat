@@ -3,6 +3,7 @@ package com.nazare.assistant.database
 import android.content.Context
 import androidx.room.Room
 import androidx.room.RoomDatabase
+import com.nazare.assistant.common.NazareLog
 import com.nazare.assistant.database.dao.ConversationDao
 import com.nazare.assistant.database.dao.MessageDao
 import com.nazare.assistant.database.dao.ProviderConfigDao
@@ -21,19 +22,24 @@ object DatabaseModule {
 
     @Provides
     @Singleton
-    fun provideDatabase(@ApplicationContext context: Context): AppDatabase {
+    fun provideDatabase(
+        @ApplicationContext context: Context,
+        logger: NazareLog
+    ): AppDatabase {
         return Room.databaseBuilder(
             context,
             AppDatabase::class.java,
             "nazare_assistant.db"
         )
             .setJournalMode(RoomDatabase.JournalMode.TRUNCATE)
+            .addMigrations(*AppMigrations.all())
+            .fallbackToDestructiveMigration()
             .addCallback(object : RoomDatabase.Callback() {
                 override fun onOpen(db: androidx.sqlite.db.SupportSQLiteDatabase) {
                     super.onOpen(db)
                     val cursor = db.query("PRAGMA journal_mode")
                     if (cursor.moveToFirst()) {
-                        android.util.Log.d("DatabaseModule", "Journal mode: ${cursor.getString(0)}")
+                        logger.d("DatabaseModule", "Journal mode: ${cursor.getString(0)}")
                     }
                     cursor.close()
                 }

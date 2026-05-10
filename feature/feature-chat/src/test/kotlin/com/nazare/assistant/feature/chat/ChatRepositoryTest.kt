@@ -53,15 +53,9 @@ class ChatRepositoryTest {
         coEvery { conversationDao.getById(any()) } returns null
     }
 
-    private fun testRequest() = ChatRequest(
-        messages = listOf(ChatMessage(ChatRole.USER, "Hello")),
-        providerId = ProviderId.SECONDARY,
-        model = "deepseek-v4-flash"
-    )
+    private fun testRequest() = TestFixtures.testRequest()
 
-    private fun successResult() = ChatResult(
-        message = ChatMessage(ChatRole.ASSISTANT, "Hi there!")
-    )
+    private fun successResult() = TestFixtures.testResult()
 
     @Test
     fun `success path returns ChatResult`() = runTest {
@@ -105,9 +99,7 @@ class ChatRepositoryTest {
 
     @Test
     fun `updates conversation timestamp on success`() = runTest {
-        val existingConv = ConversationEntity(
-            id = "conv-1", title = "Test", updatedAt = 1000L, providerId = "SECONDARY"
-        )
+        val existingConv = TestFixtures.testConversation(title = "Test")
         every { providerFactory.select(ProviderId.SECONDARY) } returns provider
         coEvery { provider.nonStreamChat(any()) } returns successResult()
         coEvery { conversationDao.getById("conv-1") } returns existingConv
@@ -244,7 +236,7 @@ class ChatRepositoryTest {
 
     @Test
     fun `getConversation returns entity by id`() = runTest {
-        val conv = ConversationEntity("c1", "Test", 1000L, "COPILOT")
+        val conv = TestFixtures.testConversation(id = "c1", title = "Test", providerId = "COPILOT")
         coEvery { conversationDao.getById("c1") } returns conv
 
         val result = repository.getConversation("c1")
