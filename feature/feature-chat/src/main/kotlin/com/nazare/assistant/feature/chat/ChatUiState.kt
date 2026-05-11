@@ -8,9 +8,11 @@ data class ChatUiState(
     val messages: List<ChatMessage> = emptyList(),
     val sending: Boolean = false,
     val streaming: Boolean = false,
+    val retrying: Boolean = false,
     val error: ChatError? = null,
     val activeProvider: ProviderId = ProviderId.COPILOT,
     val regeneratingMessageId: String? = null,
     val conversationId: String? = null,
-    val conversationTitle: String = ""
+    val conversationTitle: String = "",
+    val lastFailedMessageId: String? = null
 )

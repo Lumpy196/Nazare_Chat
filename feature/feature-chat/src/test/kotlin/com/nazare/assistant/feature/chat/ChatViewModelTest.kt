@@ -12,6 +12,7 @@ import com.nazare.assistant.model.ChatResult
 import com.nazare.assistant.model.ChatRole
 import com.nazare.assistant.model.ProviderId
 import com.nazare.assistant.network.ChatException
+import com.nazare.assistant.common.NetworkMonitor
 import com.nazare.assistant.provider.ProviderRepository
 import io.mockk.coEvery
 import io.mockk.coJustRun
@@ -21,6 +22,7 @@ import io.mockk.mockk
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.take
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -45,6 +47,7 @@ class ChatViewModelTest {
     private lateinit var providerRepository: ProviderRepository
     private lateinit var conversationDao: ConversationDao
     private lateinit var messageDao: MessageDao
+    private lateinit var networkMonitor: NetworkMonitor
     private lateinit var viewModel: ChatViewModel
     private val testDispatcher = StandardTestDispatcher()
 
@@ -56,9 +59,11 @@ class ChatViewModelTest {
         providerRepository = mockk()
         conversationDao = mockk()
         messageDao = mockk()
+        networkMonitor = mockk()
 
         every { savedStateHandle.get<String>("conversationId") } returns null
         every { providerRepository.getCurrentProvider() } returns ProviderId.SECONDARY
+        every { networkMonitor.isConnected } returns flowOf(true)
         coEvery { conversationDao.getRecent() } returns null
         coJustRun { providerRepository.switchProvider(any()) }
         coJustRun { conversationDao.insert(any()) }
@@ -67,7 +72,7 @@ class ChatViewModelTest {
 
         viewModel = ChatViewModel(
             savedStateHandle, sendMessageUseCase, providerRepository,
-            conversationDao, messageDao
+            conversationDao, messageDao, networkMonitor
         )
     }
 
@@ -89,7 +94,7 @@ class ChatViewModelTest {
         every { providerRepository.getCurrentProvider() } returns ProviderId.COPILOT
         val vm = ChatViewModel(
             savedStateHandle, sendMessageUseCase, providerRepository,
-            conversationDao, messageDao
+            conversationDao, messageDao, networkMonitor
         )
 
         advanceUntilIdle()
@@ -117,7 +122,7 @@ class ChatViewModelTest {
 
         val vm = ChatViewModel(
             savedStateHandle, sendMessageUseCase, providerRepository,
-            conversationDao, messageDao
+            conversationDao, messageDao, networkMonitor
         )
         advanceUntilIdle()
 
@@ -138,7 +143,7 @@ class ChatViewModelTest {
 
         val vm = ChatViewModel(
             savedStateHandle, sendMessageUseCase, providerRepository,
-            conversationDao, messageDao
+            conversationDao, messageDao, networkMonitor
         )
         advanceUntilIdle()
 
@@ -155,7 +160,7 @@ class ChatViewModelTest {
 
         val vm = ChatViewModel(
             savedStateHandle, sendMessageUseCase, providerRepository,
-            conversationDao, messageDao
+            conversationDao, messageDao, networkMonitor
         )
         advanceUntilIdle()
 
@@ -230,7 +235,7 @@ class ChatViewModelTest {
 
         val vm = ChatViewModel(
             savedStateHandle, sendMessageUseCase, providerRepository,
-            conversationDao, messageDao
+            conversationDao, messageDao, networkMonitor
         )
         advanceUntilIdle()
         assertEquals("existing-id", vm.uiState.value.conversationId)
@@ -341,7 +346,7 @@ class ChatViewModelTest {
         every { providerRepository.getCurrentProvider() } returns ProviderId.SECONDARY
         val vm = ChatViewModel(
             savedStateHandle, sendMessageUseCase, providerRepository,
-            conversationDao, messageDao
+            conversationDao, messageDao, networkMonitor
         )
 
         vm.onIntent(ChatIntent.SwitchProvider)
@@ -356,7 +361,7 @@ class ChatViewModelTest {
         every { providerRepository.getCurrentProvider() } returns ProviderId.COPILOT
         val vm = ChatViewModel(
             savedStateHandle, sendMessageUseCase, providerRepository,
-            conversationDao, messageDao
+            conversationDao, messageDao, networkMonitor
         )
 
         vm.onIntent(ChatIntent.SwitchProvider)

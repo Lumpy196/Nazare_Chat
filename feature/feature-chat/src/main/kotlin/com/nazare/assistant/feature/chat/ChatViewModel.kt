@@ -3,9 +3,11 @@ package com.nazare.assistant.feature.chat
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.nazare.assistant.common.NetworkMonitor
 import com.nazare.assistant.common.Result
 import com.nazare.assistant.database.dao.ConversationDao
 import com.nazare.assistant.database.dao.MessageDao
+import com.nazare.assistant.model.ChatError
 import com.nazare.assistant.model.ChatMessage
 import com.nazare.assistant.model.ChatRole
 import com.nazare.assistant.model.ProviderId
@@ -18,6 +20,8 @@ import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
 import javax.inject.Inject
@@ -28,7 +32,8 @@ class ChatViewModel @Inject constructor(
     private val sendMessageUseCase: SendMessageUseCase,
     private val providerRepository: ProviderRepository,
     private val conversationDao: ConversationDao,
-    private val messageDao: MessageDao
+    private val messageDao: MessageDao,
+    private val networkMonitor: NetworkMonitor
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(
@@ -40,6 +45,7 @@ class ChatViewModel @Inject constructor(
     val sideEffect = _sideEffect.receiveAsFlow()
 
     private var sendJob: Job? = null
+    private var retryObserver: Job? = null
 
     init {
         val navigationConvId = savedStateHandle.get<String>("conversationId")
@@ -112,7 +118,9 @@ class ChatViewModel @Inject constructor(
                     _uiState.value = _uiState.value.copy(
                         messages = _uiState.value.messages + assistantMessage,
                         sending = false,
-                        regeneratingMessageId = null
+                        retrying = false,
+                        regeneratingMessageId = null,
+                        lastFailedMessageId = null
                     )
                 }
                 is Result.Error -> {
@@ -122,17 +130,23 @@ class ChatViewModel @Inject constructor(
                     }
                     _uiState.value = _uiState.value.copy(
                         sending = false,
-                        error = chatError
+                        error = chatError,
+                        lastFailedMessageId = if (chatError is ChatError) userMsg.id else null
                     )
                     when (chatError) {
-                        com.nazare.assistant.model.ChatError.AUTH_FAILED -> {
+                        ChatError.AUTH_FAILED -> {
                             _sideEffect.send(
                                 ChatSideEffect.ShowToast("凭据无效，请在设置页配置 API Key")
                             )
                             _sideEffect.send(ChatSideEffect.NavigateToSettings(_uiState.value.activeProvider.name))
                         }
-                        com.nazare.assistant.model.ChatError.RATE_LIMITED -> {
+                        ChatError.RATE_LIMITED -> {
                             _sideEffect.send(ChatSideEffect.ShowToast("请求频率过高，请稍后重试"))
+                        }
+                        ChatError.NETWORK_ERROR, ChatError.PROVIDER_UNAVAILABLE -> {
+                            _sideEffect.send(ChatSideEffect.ShowToast(chatError.description))
+                            // Start observing network for auto-retry
+                            startNetworkRetry(content)
                         }
                         else -> {
                             _sideEffect.send(ChatSideEffect.ShowToast(chatError.description))
@@ -181,6 +195,20 @@ class ChatViewModel @Inject constructor(
         )
 
         sendMessage(userMsg.content)
+    }
+
+    private fun startNetworkRetry(content: String) {
+        retryObserver?.cancel()
+        retryObserver = viewModelScope.launch {
+            networkMonitor.isConnected
+                .drop(1) // Skip current state, wait for change
+                .filter { it }
+                .collect {
+                    _uiState.value = _uiState.value.copy(retrying = true)
+                    sendMessage(content)
+                    retryObserver?.cancel()
+                }
+        }
     }
 
     private fun cancel() {

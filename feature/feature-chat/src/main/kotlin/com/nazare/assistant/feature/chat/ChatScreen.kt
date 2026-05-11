@@ -95,7 +95,30 @@ fun ChatScreen(
                             modifier = Modifier.fillMaxWidth(),
                             contentAlignment = Alignment.Center
                         ) {
-                            CircularProgressIndicator(modifier = Modifier.padding(16.dp))
+                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                CircularProgressIndicator(modifier = Modifier.padding(16.dp))
+                                Text(
+                                    text = "发送中...",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+                    }
+                } else if (uiState.retrying) {
+                    item {
+                        Box(
+                            modifier = Modifier.fillMaxWidth(),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                CircularProgressIndicator(modifier = Modifier.padding(16.dp))
+                                Text(
+                                    text = "网络恢复，正在重试...",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
                         }
                     }
                 }
@@ -112,20 +135,22 @@ fun ChatScreen(
                                 color = MaterialTheme.colorScheme.error,
                                 style = MaterialTheme.typography.bodyMedium
                             )
-                            IconButton(
-                                onClick = {
-                                    val messageId = uiState.regeneratingMessageId
-                                        ?: uiState.messages.lastOrNull { it.role == ChatRole.USER }?.id
-                                    messageId?.let {
-                                        viewModel.onIntent(ChatIntent.Regenerate(it))
+                            if (!uiState.retrying) {
+                                IconButton(
+                                    onClick = {
+                                        val messageId = uiState.regeneratingMessageId
+                                            ?: uiState.messages.lastOrNull { it.role == ChatRole.USER }?.id
+                                        messageId?.let {
+                                            viewModel.onIntent(ChatIntent.Regenerate(it))
+                                        }
                                     }
+                                ) {
+                                    Icon(
+                                        Icons.Default.Refresh,
+                                        contentDescription = "重试",
+                                        tint = MaterialTheme.colorScheme.error
+                                    )
                                 }
-                            ) {
-                                Icon(
-                                    Icons.Default.Refresh,
-                                    contentDescription = "重试",
-                                    tint = MaterialTheme.colorScheme.error
-                                )
                             }
                         }
                     }
