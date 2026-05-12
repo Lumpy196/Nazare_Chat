@@ -222,8 +222,8 @@ class ChatViewModel @Inject constructor(
 
     private fun switchProvider() {
         val newProvider = when (_uiState.value.activeProvider) {
-            ProviderId.COPILOT -> ProviderId.SECONDARY
-            ProviderId.SECONDARY -> ProviderId.COPILOT
+            ProviderId.COPILOT -> ProviderId.DEEPSEEK
+            ProviderId.DEEPSEEK -> ProviderId.COPILOT
         }
         providerRepository.switchProvider(newProvider)
         _uiState.value = _uiState.value.copy(activeProvider = newProvider)

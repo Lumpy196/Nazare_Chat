@@ -35,7 +35,7 @@ class SendMessageUseCaseTest {
 
     @Test
     fun `happy path builds request with user content and returns ChatResult`() = runTest {
-        every { providerRepository.getCurrentProvider() } returns ProviderId.SECONDARY
+        every { providerRepository.getCurrentProvider() } returns ProviderId.DEEPSEEK
         coEvery { chatRepository.sendMessage(any(), any(), any(), any()) } returns Result.Success(successResult())
 
         val result = useCase("Hi there", "test-msg-id", "test-conv-id", emptyList())
@@ -73,8 +73,8 @@ class SendMessageUseCaseTest {
     }
 
     @Test
-    fun `selects model deepseek-v4-flash for SECONDARY`() = runTest {
-        every { providerRepository.getCurrentProvider() } returns ProviderId.SECONDARY
+    fun `selects model deepseek-v4-flash for DEEPSEEK`() = runTest {
+        every { providerRepository.getCurrentProvider() } returns ProviderId.DEEPSEEK
         coEvery { chatRepository.sendMessage(any(), any(), any(), any()) } returns Result.Success(successResult())
 
         useCase("Hi", "test-msg-id", "test-conv-id", emptyList())
@@ -91,7 +91,7 @@ class SendMessageUseCaseTest {
 
     @Test
     fun `includes history messages in request`() = runTest {
-        every { providerRepository.getCurrentProvider() } returns ProviderId.SECONDARY
+        every { providerRepository.getCurrentProvider() } returns ProviderId.DEEPSEEK
         coEvery { chatRepository.sendMessage(any(), any(), any(), any()) } returns Result.Success(successResult())
         val history = listOf(
             ChatMessage(ChatRole.USER, "Q1"),
@@ -118,7 +118,7 @@ class SendMessageUseCaseTest {
 
     @Test
     fun `propagates ChatException from ChatRepository`() = runTest {
-        every { providerRepository.getCurrentProvider() } returns ProviderId.SECONDARY
+        every { providerRepository.getCurrentProvider() } returns ProviderId.DEEPSEEK
         val chatError = ChatException(ChatError.NETWORK_ERROR)
         coEvery { chatRepository.sendMessage(any(), any(), any(), any()) } returns Result.Error(chatError)
 
@@ -132,7 +132,7 @@ class SendMessageUseCaseTest {
 
     @Test
     fun `empty history produces single user message`() = runTest {
-        every { providerRepository.getCurrentProvider() } returns ProviderId.SECONDARY
+        every { providerRepository.getCurrentProvider() } returns ProviderId.DEEPSEEK
         coEvery { chatRepository.sendMessage(any(), any(), any(), any()) } returns Result.Success(successResult())
 
         useCase("Solo", "test-msg-id", "test-conv-id", emptyList())

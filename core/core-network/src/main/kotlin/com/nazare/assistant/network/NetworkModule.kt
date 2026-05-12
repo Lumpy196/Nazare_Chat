@@ -48,6 +48,6 @@ object NetworkModule {
 
     @Provides
     @IntoMap
-    @ProviderKey(ProviderId.SECONDARY)
-    fun bindSecondaryProvider(adapter: SecondaryProviderAdapter): ChatProvider = adapter
+    @ProviderKey(ProviderId.DEEPSEEK)
+    fun bindDeepSeekProvider(adapter: DeepSeekProviderAdapter): ChatProvider = adapter
 }

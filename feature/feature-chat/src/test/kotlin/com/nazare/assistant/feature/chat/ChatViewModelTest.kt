@@ -62,7 +62,7 @@ class ChatViewModelTest {
         networkMonitor = mockk()
 
         every { savedStateHandle.get<String>("conversationId") } returns null
-        every { providerRepository.getCurrentProvider() } returns ProviderId.SECONDARY
+        every { providerRepository.getCurrentProvider() } returns ProviderId.DEEPSEEK
         every { networkMonitor.isConnected } returns flowOf(true)
         coEvery { conversationDao.getRecent() } returns null
         coJustRun { providerRepository.switchProvider(any()) }
@@ -342,8 +342,8 @@ class ChatViewModelTest {
     // ── SwitchProvider ──
 
     @Test
-    fun `SwitchProvider toggles from SECONDARY to COPILOT`() = runTest(testDispatcher) {
-        every { providerRepository.getCurrentProvider() } returns ProviderId.SECONDARY
+    fun `SwitchProvider toggles from DEEPSEEK to COPILOT`() = runTest(testDispatcher) {
+        every { providerRepository.getCurrentProvider() } returns ProviderId.DEEPSEEK
         val vm = ChatViewModel(
             savedStateHandle, sendMessageUseCase, providerRepository,
             conversationDao, messageDao, networkMonitor
@@ -357,7 +357,7 @@ class ChatViewModelTest {
     }
 
     @Test
-    fun `SwitchProvider toggles from COPILOT to SECONDARY`() = runTest(testDispatcher) {
+    fun `SwitchProvider toggles from COPILOT to DEEPSEEK`() = runTest(testDispatcher) {
         every { providerRepository.getCurrentProvider() } returns ProviderId.COPILOT
         val vm = ChatViewModel(
             savedStateHandle, sendMessageUseCase, providerRepository,
@@ -367,8 +367,8 @@ class ChatViewModelTest {
         vm.onIntent(ChatIntent.SwitchProvider)
         advanceUntilIdle()
 
-        assertEquals(ProviderId.SECONDARY, vm.uiState.value.activeProvider)
-        coVerify { providerRepository.switchProvider(ProviderId.SECONDARY) }
+        assertEquals(ProviderId.DEEPSEEK, vm.uiState.value.activeProvider)
+        coVerify { providerRepository.switchProvider(ProviderId.DEEPSEEK) }
     }
 
     @Test

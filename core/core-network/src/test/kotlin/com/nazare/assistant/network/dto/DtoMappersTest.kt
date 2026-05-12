@@ -20,7 +20,7 @@ class DtoMappersTest {
                 ChatMessage(ChatRole.SYSTEM, "You are helpful."),
                 ChatMessage(ChatRole.USER, "Hello")
             ),
-            providerId = ProviderId.SECONDARY,
+            providerId = ProviderId.DEEPSEEK,
             model = "deepseek-v4-flash",
             temperature = 0.8,
             topP = 0.9,

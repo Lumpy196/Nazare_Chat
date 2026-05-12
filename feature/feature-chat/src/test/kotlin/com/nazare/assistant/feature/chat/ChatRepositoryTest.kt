@@ -59,10 +59,10 @@ class ChatRepositoryTest {
 
     @Test
     fun `success path returns ChatResult`() = runTest {
-        every { providerFactory.select(ProviderId.SECONDARY) } returns provider
+        every { providerFactory.select(ProviderId.DEEPSEEK) } returns provider
         coEvery { provider.nonStreamChat(any()) } returns successResult()
 
-        val result = repository.sendMessage("conv-1", ProviderId.SECONDARY, testRequest(), "msg-1")
+        val result = repository.sendMessage("conv-1", ProviderId.DEEPSEEK, testRequest(), "msg-1")
 
         assertTrue(result is Result.Success)
         val data = (result as Result.Success).data
@@ -72,10 +72,10 @@ class ChatRepositoryTest {
 
     @Test
     fun `persists user message as SENDING before API call`() = runTest {
-        every { providerFactory.select(ProviderId.SECONDARY) } returns provider
+        every { providerFactory.select(ProviderId.DEEPSEEK) } returns provider
         coEvery { provider.nonStreamChat(any()) } returns successResult()
 
-        repository.sendMessage("conv-1", ProviderId.SECONDARY, testRequest(), "msg-1")
+        repository.sendMessage("conv-1", ProviderId.DEEPSEEK, testRequest(), "msg-1")
 
         coVerifyOrder {
             messageDao.insert(match { it.role == "user" && it.status == "sending" && it.id == "msg-1" })
@@ -85,11 +85,11 @@ class ChatRepositoryTest {
 
     @Test
     fun `updates user message to SUCCESS and inserts assistant after API success`() = runTest {
-        every { providerFactory.select(ProviderId.SECONDARY) } returns provider
+        every { providerFactory.select(ProviderId.DEEPSEEK) } returns provider
         coEvery { provider.nonStreamChat(any()) } returns successResult()
         coEvery { conversationDao.getById("conv-1") } returns null
 
-        repository.sendMessage("conv-1", ProviderId.SECONDARY, testRequest(), "msg-1")
+        repository.sendMessage("conv-1", ProviderId.DEEPSEEK, testRequest(), "msg-1")
 
         coVerifyOrder {
             messageDao.update("msg-1", "Hello", "success")
@@ -100,11 +100,11 @@ class ChatRepositoryTest {
     @Test
     fun `updates conversation timestamp on success`() = runTest {
         val existingConv = TestFixtures.testConversation(title = "Test")
-        every { providerFactory.select(ProviderId.SECONDARY) } returns provider
+        every { providerFactory.select(ProviderId.DEEPSEEK) } returns provider
         coEvery { provider.nonStreamChat(any()) } returns successResult()
         coEvery { conversationDao.getById("conv-1") } returns existingConv
 
-        repository.sendMessage("conv-1", ProviderId.SECONDARY, testRequest(), "msg-1")
+        repository.sendMessage("conv-1", ProviderId.DEEPSEEK, testRequest(), "msg-1")
 
         coVerify {
             conversationDao.update(match { conv ->
@@ -115,10 +115,10 @@ class ChatRepositoryTest {
 
     @Test
     fun `updates user message to ERROR on API failure`() = runTest {
-        every { providerFactory.select(ProviderId.SECONDARY) } returns provider
+        every { providerFactory.select(ProviderId.DEEPSEEK) } returns provider
         coEvery { provider.nonStreamChat(any()) } throws IOException("offline")
 
-        val result = repository.sendMessage("conv-1", ProviderId.SECONDARY, testRequest(), "msg-1")
+        val result = repository.sendMessage("conv-1", ProviderId.DEEPSEEK, testRequest(), "msg-1")
 
         assertTrue(result is Result.Error)
         coVerify { messageDao.update("msg-1", "Hello", "error") }
@@ -126,10 +126,10 @@ class ChatRepositoryTest {
 
     @Test
     fun `AuthException maps to ChatException with AUTH_FAILED`() = runTest {
-        every { providerFactory.select(ProviderId.SECONDARY) } returns provider
+        every { providerFactory.select(ProviderId.DEEPSEEK) } returns provider
         coEvery { provider.nonStreamChat(any()) } throws AuthException("bad token")
 
-        val result = repository.sendMessage("conv-1", ProviderId.SECONDARY, testRequest(), "msg-1")
+        val result = repository.sendMessage("conv-1", ProviderId.DEEPSEEK, testRequest(), "msg-1")
 
         assertTrue(result is Result.Error)
         val error = (result as Result.Error).throwable
@@ -139,10 +139,10 @@ class ChatRepositoryTest {
 
     @Test
     fun `IOException maps to ChatException with NETWORK_ERROR`() = runTest {
-        every { providerFactory.select(ProviderId.SECONDARY) } returns provider
+        every { providerFactory.select(ProviderId.DEEPSEEK) } returns provider
         coEvery { provider.nonStreamChat(any()) } throws IOException("offline")
 
-        val result = repository.sendMessage("conv-1", ProviderId.SECONDARY, testRequest(), "msg-1")
+        val result = repository.sendMessage("conv-1", ProviderId.DEEPSEEK, testRequest(), "msg-1")
 
         assertTrue(result is Result.Error)
         val error = (result as Result.Error).throwable
@@ -152,10 +152,10 @@ class ChatRepositoryTest {
 
     @Test
     fun `unknown exception maps to ChatException with UNKNOWN`() = runTest {
-        every { providerFactory.select(ProviderId.SECONDARY) } returns provider
+        every { providerFactory.select(ProviderId.DEEPSEEK) } returns provider
         coEvery { provider.nonStreamChat(any()) } throws IllegalStateException("boom")
 
-        val result = repository.sendMessage("conv-1", ProviderId.SECONDARY, testRequest(), "msg-1")
+        val result = repository.sendMessage("conv-1", ProviderId.DEEPSEEK, testRequest(), "msg-1")
 
         assertTrue(result is Result.Error)
         val error = (result as Result.Error).throwable
@@ -185,10 +185,10 @@ class ChatRepositoryTest {
             message = ChatMessage(ChatRole.ASSISTANT, "ok"),
             tokenUsage = usage
         )
-        every { providerFactory.select(ProviderId.SECONDARY) } returns provider
+        every { providerFactory.select(ProviderId.DEEPSEEK) } returns provider
         coEvery { provider.nonStreamChat(any()) } returns resultWithUsage
 
-        val result = repository.sendMessage("conv-1", ProviderId.SECONDARY, testRequest(), "msg-1")
+        val result = repository.sendMessage("conv-1", ProviderId.DEEPSEEK, testRequest(), "msg-1")
 
         val data = (result as Result.Success).data
         val tokenUsage = data.tokenUsage
@@ -201,10 +201,10 @@ class ChatRepositoryTest {
     @Test
     fun `provider factory selects correct provider by id`() = runTest {
         val secondaryProvider: ChatProvider = mockk()
-        every { providerFactory.select(ProviderId.SECONDARY) } returns secondaryProvider
+        every { providerFactory.select(ProviderId.DEEPSEEK) } returns secondaryProvider
         coEvery { secondaryProvider.nonStreamChat(any()) } returns successResult()
 
-        repository.sendMessage("conv-1", ProviderId.SECONDARY, testRequest(), "msg-1")
+        repository.sendMessage("conv-1", ProviderId.DEEPSEEK, testRequest(), "msg-1")
     }
 
     @Test

@@ -7,7 +7,7 @@ import javax.inject.Singleton
 @Singleton
 class ProviderRepository @Inject constructor() {
 
-    private var currentProvider: ProviderId = ProviderId.SECONDARY
+    private var currentProvider: ProviderId = ProviderId.DEEPSEEK
 
     fun getCurrentProvider(): ProviderId = currentProvider
 

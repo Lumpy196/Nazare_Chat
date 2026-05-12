@@ -14,7 +14,7 @@ object TestFixtures {
         id: String = "conv-1",
         title: String = "Test Chat",
         updatedAt: Long = 1000L,
-        providerId: String = "SECONDARY"
+        providerId: String = ProviderId.DEEPSEEK.name
     ) = ConversationEntity(id, title, updatedAt, providerId)
 
     fun testMessageEntity(
@@ -28,7 +28,7 @@ object TestFixtures {
 
     fun testRequest(
         content: String = "Hello",
-        providerId: ProviderId = ProviderId.SECONDARY,
+        providerId: ProviderId = ProviderId.DEEPSEEK,
         model: String = "deepseek-v4-flash"
     ) = ChatRequest(
         messages = listOf(ChatMessage(ChatRole.USER, content)),

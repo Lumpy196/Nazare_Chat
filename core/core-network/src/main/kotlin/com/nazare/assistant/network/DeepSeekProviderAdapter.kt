@@ -15,16 +15,16 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 @Singleton
-class SecondaryProviderAdapter @Inject constructor(
+class DeepSeekProviderAdapter @Inject constructor(
     private val api: DeepSeekApiService,
     private val authManager: AuthManager,
     private val authInterceptor: AuthInterceptor
 ) : ChatProvider {
 
-    override val id: ProviderId = ProviderId.SECONDARY
+    override val id: ProviderId = ProviderId.DEEPSEEK
 
     override suspend fun nonStreamChat(request: ChatRequest): ChatResult {
-        val token = authManager.getToken(TOKEN_KEY)
+        val token = authManager.getToken(id.name)
             ?: throw AuthException("未配置 API Key，请在设置页配置")
         authInterceptor.setToken(token)
 
@@ -55,9 +55,7 @@ class SecondaryProviderAdapter @Inject constructor(
         return ErrorMapper.map(throwable)
     }
 
-    companion object {
-        private const val TOKEN_KEY = "deepseek"
-    }
+    // Token key resolved via id.name (ProviderId.DEEPSEEK) — kept in sync with SettingsScreen
 }
 
 class AuthException(message: String) : Exception(message)

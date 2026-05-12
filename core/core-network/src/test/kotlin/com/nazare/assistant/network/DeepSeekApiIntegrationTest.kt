@@ -20,7 +20,7 @@ import retrofit2.converter.gson.GsonConverterFactory
 /**
  * Integration test: calls the real DeepSeek API to verify end-to-end connectivity.
  *
- * Requires a valid API key. Uses the same key as SecondaryProviderAdapter.
+ * Requires a valid API key. Uses the same key as DeepSeekProviderAdapter.
  * SKIP if running offline — this is a network-dependent test.
  */
 class DeepSeekApiIntegrationTest {
@@ -82,7 +82,7 @@ class DeepSeekApiIntegrationTest {
     fun `real API call through DtoMappers produces valid ChatResult`() = runTest {
         val chatRequest = ChatRequest(
             messages = listOf(ChatMessage(ChatRole.USER, "Reply with just the word: OK")),
-            providerId = ProviderId.SECONDARY,
+            providerId = ProviderId.DEEPSEEK,
             model = "deepseek-chat",
             maxTokens = 8
         )

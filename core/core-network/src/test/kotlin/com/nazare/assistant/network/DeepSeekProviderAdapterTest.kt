@@ -22,24 +22,24 @@ import org.junit.Test
 import retrofit2.HttpException
 import java.io.IOException
 
-class SecondaryProviderAdapterTest {
+class DeepSeekProviderAdapterTest {
 
     private lateinit var api: DeepSeekApiService
     private lateinit var authManager: AuthManager
     private lateinit var authInterceptor: AuthInterceptor
-    private lateinit var adapter: SecondaryProviderAdapter
+    private lateinit var adapter: DeepSeekProviderAdapter
 
     @Before
     fun setup() {
         api = mockk()
         authManager = mockk()
         authInterceptor = AuthInterceptor()
-        adapter = SecondaryProviderAdapter(api, authManager, authInterceptor)
+        adapter = DeepSeekProviderAdapter(api, authManager, authInterceptor)
     }
 
     private fun testRequest() = ChatRequest(
         messages = listOf(ChatMessage(ChatRole.USER, "Hello")),
-        providerId = ProviderId.SECONDARY,
+        providerId = ProviderId.DEEPSEEK,
         model = "deepseek-v4-flash"
     )
 
@@ -226,8 +226,8 @@ class SecondaryProviderAdapterTest {
     // ── Provider Enum ──
 
     @Test
-    fun `provider id is SECONDARY`() {
-        assertEquals(ProviderId.SECONDARY, adapter.id)
+    fun `provider id is DEEPSEEK`() {
+        assertEquals(ProviderId.DEEPSEEK, adapter.id)
     }
 
     // ── Estimate Token ──
@@ -236,7 +236,7 @@ class SecondaryProviderAdapterTest {
     fun `estimateToken returns approximate token count`() {
         val request = ChatRequest(
             messages = listOf(ChatMessage(ChatRole.USER, "Hello world!")),
-            providerId = ProviderId.SECONDARY,
+            providerId = ProviderId.DEEPSEEK,
             model = "deepseek-v4-flash"
         )
 

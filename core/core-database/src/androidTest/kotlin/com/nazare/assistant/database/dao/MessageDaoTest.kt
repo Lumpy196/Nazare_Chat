@@ -39,7 +39,7 @@ class MessageDaoTest {
 
     @Test
     fun `insert then getByConversationOnce returns messages ASC by createdAt`() = runTest {
-        conversationDao.insert(ConversationEntity("c1", "Test", 1000L, "SECONDARY"))
+        conversationDao.insert(ConversationEntity("c1", "Test", 1000L, ProviderId.DEEPSEEK.name))
         messageDao.insert(MessageEntity("m2", "c1", "user", "Second", "success", 2000L))
         messageDao.insert(MessageEntity("m1", "c1", "user", "First", "success", 1000L))
 
@@ -51,7 +51,7 @@ class MessageDaoTest {
 
     @Test
     fun `insert REPLACE on same id updates row`() = runTest {
-        conversationDao.insert(ConversationEntity("c1", "Test", 1000L, "SECONDARY"))
+        conversationDao.insert(ConversationEntity("c1", "Test", 1000L, ProviderId.DEEPSEEK.name))
         messageDao.insert(MessageEntity("m1", "c1", "user", "Original", "sending", 1000L))
         messageDao.insert(MessageEntity("m1", "c1", "user", "Updated", "success", 1000L))
 
@@ -63,7 +63,7 @@ class MessageDaoTest {
 
     @Test
     fun `update modifies content and status by id`() = runTest {
-        conversationDao.insert(ConversationEntity("c1", "Test", 1000L, "SECONDARY"))
+        conversationDao.insert(ConversationEntity("c1", "Test", 1000L, ProviderId.DEEPSEEK.name))
         messageDao.insert(MessageEntity("m1", "c1", "user", "Hello", "sending", 1000L))
 
         messageDao.update("m1", "Hello", "success")
@@ -80,7 +80,7 @@ class MessageDaoTest {
 
     @Test
     fun `deleteByConversation removes all messages for that conversation`() = runTest {
-        conversationDao.insert(ConversationEntity("c1", "Test", 1000L, "SECONDARY"))
+        conversationDao.insert(ConversationEntity("c1", "Test", 1000L, ProviderId.DEEPSEEK.name))
         conversationDao.insert(ConversationEntity("c2", "Other", 1000L, "COPILOT"))
         messageDao.insert(MessageEntity("m1", "c1", "user", "A", "success", 1000L))
         messageDao.insert(MessageEntity("m2", "c1", "user", "B", "success", 2000L))
@@ -94,7 +94,7 @@ class MessageDaoTest {
 
     @Test
     fun `getByConversation flow emits on insert`() = runTest {
-        conversationDao.insert(ConversationEntity("c1", "Test", 1000L, "SECONDARY"))
+        conversationDao.insert(ConversationEntity("c1", "Test", 1000L, ProviderId.DEEPSEEK.name))
 
         val initial = messageDao.getByConversation("c1").first()
         assertTrue(initial.isEmpty())
