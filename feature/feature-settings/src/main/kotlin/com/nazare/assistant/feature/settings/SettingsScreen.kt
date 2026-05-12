@@ -26,7 +26,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.nazare.assistant.model.ProviderId
@@ -83,7 +82,10 @@ fun SettingsScreen(
                     style = MaterialTheme.typography.titleMedium
                 )
                 Spacer(modifier = Modifier.width(12.dp))
-                val statusColor = if (tokenConfigured) Color(0xFF4CAF50) else Color(0xFFFF9800)
+                val statusColor = if (tokenConfigured)
+                    MaterialTheme.colorScheme.primary
+                else
+                    MaterialTheme.colorScheme.error
                 val statusText = if (tokenConfigured) "已配置" else "未配置"
                 Text(
                     text = statusText,
@@ -122,7 +124,7 @@ fun SettingsScreen(
                     Spacer(modifier = Modifier.width(12.dp))
                     Text(
                         text = "已保存",
-                        color = Color(0xFF4CAF50),
+                        color = MaterialTheme.colorScheme.primary,
                         style = MaterialTheme.typography.bodyMedium
                     )
                 }

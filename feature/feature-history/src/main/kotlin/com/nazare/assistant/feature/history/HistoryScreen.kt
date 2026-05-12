@@ -2,6 +2,10 @@ package com.nazare.assistant.feature.history
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -61,8 +65,13 @@ private fun HistoryListItem(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable(onClick = onClick)
+            .clickable(
+                onClick = onClick,
+                role = Role.Button,
+                onClickLabel = "打开会话: ${conversation.title.ifBlank { "新对话" }}"
+            )
             .padding(horizontal = 16.dp, vertical = 12.dp)
+            .semantics { contentDescription = conversation.title.ifBlank { "新对话" } }
     ) {
         Text(
             text = conversation.title.ifBlank { "新对话" },
