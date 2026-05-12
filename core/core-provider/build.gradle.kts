@@ -31,6 +31,5 @@ dependencies {
     ksp(libs.hilt.compiler)
 
     implementation(libs.security.crypto)
-    implementation(libs.datastore.preferences)
     implementation(libs.coroutines.android)
 }

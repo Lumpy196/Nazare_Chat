@@ -22,14 +22,34 @@ class SettingsViewModel @Inject constructor(
     private val _currentProvider = MutableStateFlow(providerRepository.getCurrentProvider())
     val currentProvider: StateFlow<ProviderId> = _currentProvider.asStateFlow()
 
+    private val _tokenConfigured = MutableStateFlow(false)
+    val tokenConfigured: StateFlow<Boolean> = _tokenConfigured.asStateFlow()
+
+    private val _saveConfirmed = MutableStateFlow(false)
+    val saveConfirmed: StateFlow<Boolean> = _saveConfirmed.asStateFlow()
+
+    init {
+        refreshTokenStatus()
+    }
+
     fun selectProvider(providerId: ProviderId) {
         switchProviderUseCase(providerId)
         _currentProvider.value = providerId
+        refreshTokenStatus()
     }
 
     fun saveToken(providerId: String, token: String) {
-        viewModelScope.launch {
-            authManager.saveToken(providerId, token)
-        }
+        authManager.saveToken(providerId, token)
+        refreshTokenStatus()
+        _saveConfirmed.value = true
+    }
+
+    fun dismissSaveConfirmation() {
+        _saveConfirmed.value = false
+    }
+
+    private fun refreshTokenStatus() {
+        _tokenConfigured.value =
+            authManager.getToken(_currentProvider.value.name) != null
     }
 }

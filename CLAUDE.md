@@ -38,7 +38,7 @@ core/
   core-network/                 # ChatProvider interface, ProviderFactory, adapters, retry, auth
   core-database/                # Room entities, DAOs, AppDatabase
   core-observability/           # NazareLogger, PerformanceTracker, coroutine RequestId
-  core-provider/                # AuthManager (DataStore), ProviderRepository
+  core-provider/                # AuthManager (EncryptedSharedPreferences), ProviderRepository
 feature/
   feature-chat/                 # ChatScreen, ChatViewModel (MVI), SendMessageUseCase, ChatRepository
   feature-history/              # HistoryScreen, HistoryViewModel
@@ -49,19 +49,21 @@ build-logic/                    # Gradle convention plugins (android-library, -a
 ## Architecture
 
 - **Pattern**: MVI — `ChatIntent → ChatViewModel → ChatUiState + ChatSideEffect`
-- **ChatProvider interface**: two implementations — `CopilotProviderAdapter` (stub) and `SecondaryProviderAdapter` (stub)
+- **ChatProvider interface**: two implementations — `CopilotProviderAdapter` (stub) and `SecondaryProviderAdapter` (DeepSeek API, full non-streaming)
 - **DI**: `ProviderFactory` uses Dagger `@IntoMap` with custom `@ProviderKey` annotation to bind adapters
 - **Call chain**: `ChatScreen → ChatViewModel → SendMessageUseCase → ChatRepository → ProviderFactory → ChatProvider`
 
 ## Sprint Status
 
-Currently Sprint A:
-- Copilot non-streaming chain scaffolded but `CopilotProviderAdapter.nonStreamChat()` throws `NotImplementedError`
-- Chat UI has 3 states: sending, success, error
-- ChatViewModel handles SendMessage with correct MVI state transitions
-- Room database has all 5 entity tables + DAOs
-- AuthManager uses EncryptedDataStore for token storage
-- App navigation wired with bottom bar (Chat / History / Settings)
+Currently Week 2 complete, entering Week 3 (SSE streaming):
+- SecondaryProviderAdapter: DeepSeek API non-streaming chain fully working
+- CopilotProviderAdapter: stub (`nonStreamChat()` throws `NotImplementedError`)
+- Chat UI: sending / success / error / retrying (weak-network auto-retry)
+- ChatViewModel: full MVI with NetworkMonitor auto-retry, Regenerate, Cancel, SwitchProvider
+- Room database: 5 entity tables + DAOs, persistence verified across restarts
+- AuthManager: EncryptedSharedPreferences (Android Keystore + AES-256-GCM)
+- SettingsScreen: provider switching + token config with save confirmation + status indicator
+- App navigation: bottom bar (Chat / History / Settings)
 
 ## Key Conventions
 
@@ -69,3 +71,4 @@ Currently Sprint A:
 - Exponential backoff via `RetryPolicy`: 1s, 2s, 4s, max 3 retries; AuthFailed and ProtocolError do not auto-retry
 - `requestId` propagated through all layers via `RequestId` coroutine context element
 - `Result<T>` (Success/Error/Loading) is the return type for async operations
+- ADB on-device test artifacts (screenshots, UI dumps, logs, etc.) are archived under `A:\Project\nazare_test_screenshots`, organized as `<date>_<sprint>_<scenario>` subdirectories, e.g. `2026-05-11_w2d5_network-retry/`
