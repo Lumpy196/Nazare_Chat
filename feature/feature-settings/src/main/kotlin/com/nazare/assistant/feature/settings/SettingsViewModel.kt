@@ -1,5 +1,6 @@
 package com.nazare.assistant.feature.settings
 
+import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.nazare.assistant.model.ProviderId
@@ -35,6 +36,7 @@ class SettingsViewModel @Inject constructor(
     fun selectProvider(providerId: ProviderId) {
         switchProviderUseCase(providerId)
         _currentProvider.value = providerId
+        Log.d("ATP_RENDER", "renderState: screen=Settings, currentProvider=${providerId.name}")
         refreshTokenStatus()
     }
 
@@ -42,6 +44,7 @@ class SettingsViewModel @Inject constructor(
         authManager.saveToken(providerId, token)
         refreshTokenStatus()
         _saveConfirmed.value = true
+        Log.d("ATP_RENDER", "renderState: screen=Settings, tokenConfigured=${_tokenConfigured.value}, saveConfirmed=true")
     }
 
     fun dismissSaveConfirmation() {

@@ -1,5 +1,6 @@
 package com.nazare.assistant.feature.chat
 
+import android.util.Log
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -96,6 +97,7 @@ class ChatViewModel @Inject constructor(
 
         sendJob = viewModelScope.launch {
             _uiState.value = _uiState.value.copy(sending = true, error = null)
+            Log.d("ATP_RENDER", "renderState: screen=Chat, sending=true, error=null")
 
             val userMsg = ChatMessage(role = ChatRole.USER, content = content)
 
@@ -122,6 +124,7 @@ class ChatViewModel @Inject constructor(
                         regeneratingMessageId = null,
                         lastFailedMessageId = null
                     )
+                    Log.d("ATP_RENDER", "renderState: screen=Chat, sending=false, result=success")
                 }
                 is Result.Error -> {
                     val chatError = when (val t = result.throwable) {
@@ -133,6 +136,7 @@ class ChatViewModel @Inject constructor(
                         error = chatError,
                         lastFailedMessageId = if (chatError is ChatError) userMsg.id else null
                     )
+                    Log.d("ATP_RENDER", "renderState: screen=Chat, sending=false, error=${chatError.name}")
                     when (chatError) {
                         ChatError.AUTH_FAILED -> {
                             _sideEffect.send(
@@ -205,6 +209,7 @@ class ChatViewModel @Inject constructor(
                 .filter { it }
                 .collect {
                     _uiState.value = _uiState.value.copy(retrying = true)
+                    Log.d("ATP_RENDER", "renderState: screen=Chat, retrying=true")
                     sendMessage(content)
                     retryObserver?.cancel()
                 }

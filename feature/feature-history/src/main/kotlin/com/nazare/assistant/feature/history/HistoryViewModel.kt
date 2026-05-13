@@ -1,5 +1,6 @@
 package com.nazare.assistant.feature.history
 
+import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.nazare.assistant.database.dao.ConversationDao
@@ -23,6 +24,7 @@ class HistoryViewModel @Inject constructor(
         viewModelScope.launch {
             conversationDao.getAll().collect { list ->
                 _conversations.value = list
+                Log.d("ATP_RENDER", "renderState: screen=History, conversationsCount=${list.size}")
             }
         }
     }

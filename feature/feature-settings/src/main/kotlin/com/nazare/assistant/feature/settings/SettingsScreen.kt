@@ -1,5 +1,6 @@
 package com.nazare.assistant.feature.settings
 
+import android.util.Log
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -45,6 +46,10 @@ fun SettingsScreen(
             delay(2000)
             viewModel.dismissSaveConfirmation()
         }
+    }
+
+    LaunchedEffect(Unit) {
+        Log.d("ATP_SCREEN", "enter: SettingsScreen")
     }
 
     Scaffold { paddingValues ->

@@ -32,7 +32,7 @@ class DeepSeekProviderAdapterTest {
     @Before
     fun setup() {
         api = mockk()
-        authManager = mockk()
+        authManager = mockk(relaxed = true)
         authInterceptor = AuthInterceptor()
         adapter = DeepSeekProviderAdapter(api, authManager, authInterceptor)
     }
@@ -59,7 +59,7 @@ class DeepSeekProviderAdapterTest {
     )
 
     private fun httpException(code: Int): HttpException {
-        val mock: HttpException = mockk()
+        val mock: HttpException = mockk(relaxed = true)
         every { mock.code() } returns code
         return mock
     }
@@ -68,7 +68,7 @@ class DeepSeekProviderAdapterTest {
 
     @Test
     fun `happy path returns ChatResult with message and token usage`() = runTest {
-        coEvery { authManager.getToken(any()) } returns "sk-test-token"
+        every { authManager.getToken(any()) } returns "sk-test-token"
         coEvery { api.chatCompletions(any()) } returns successResponse()
 
         val result = adapter.nonStreamChat(testRequest())
@@ -86,7 +86,7 @@ class DeepSeekProviderAdapterTest {
 
     @Test
     fun `throws AuthException when no token configured`() = runTest {
-        coEvery { authManager.getToken(any()) } returns null
+        every { authManager.getToken(any()) } returns null
 
         try {
             adapter.nonStreamChat(testRequest())
@@ -98,7 +98,7 @@ class DeepSeekProviderAdapterTest {
 
     @Test
     fun `throws HttpException on HTTP 401 without retry`() = runTest {
-        coEvery { authManager.getToken(any()) } returns "sk-valid"
+        every { authManager.getToken(any()) } returns "sk-valid"
         coEvery { api.chatCompletions(any()) } throws httpException(401)
 
         try {
@@ -111,7 +111,7 @@ class DeepSeekProviderAdapterTest {
 
     @Test
     fun `throws HttpException on HTTP 403 without retry`() = runTest {
-        coEvery { authManager.getToken(any()) } returns "sk-valid"
+        every { authManager.getToken(any()) } returns "sk-valid"
         coEvery { api.chatCompletions(any()) } throws httpException(403)
 
         try {
@@ -126,7 +126,7 @@ class DeepSeekProviderAdapterTest {
 
     @Test
     fun `retries on HTTP 429 then succeeds`() = runTest {
-        coEvery { authManager.getToken(any()) } returns "sk-valid"
+        every { authManager.getToken(any()) } returns "sk-valid"
         coEvery { api.chatCompletions(any()) } throws httpException(429) andThen successResponse()
 
         val result = adapter.nonStreamChat(testRequest())
@@ -136,7 +136,7 @@ class DeepSeekProviderAdapterTest {
 
     @Test
     fun `throws after exhausting retries on HTTP 429`() = runTest {
-        coEvery { authManager.getToken(any()) } returns "sk-valid"
+        every { authManager.getToken(any()) } returns "sk-valid"
         coEvery { api.chatCompletions(any()) } throws httpException(429)
 
         try {
@@ -151,7 +151,7 @@ class DeepSeekProviderAdapterTest {
 
     @Test
     fun `retries on HTTP 500 then succeeds`() = runTest {
-        coEvery { authManager.getToken(any()) } returns "sk-valid"
+        every { authManager.getToken(any()) } returns "sk-valid"
         coEvery { api.chatCompletions(any()) } throws httpException(500) andThen successResponse()
 
         val result = adapter.nonStreamChat(testRequest())
@@ -161,7 +161,7 @@ class DeepSeekProviderAdapterTest {
 
     @Test
     fun `throws after exhausting retries on HTTP 502`() = runTest {
-        coEvery { authManager.getToken(any()) } returns "sk-valid"
+        every { authManager.getToken(any()) } returns "sk-valid"
         coEvery { api.chatCompletions(any()) } throws httpException(502)
 
         try {
@@ -174,7 +174,7 @@ class DeepSeekProviderAdapterTest {
 
     @Test
     fun `throws after exhausting retries on HTTP 503`() = runTest {
-        coEvery { authManager.getToken(any()) } returns "sk-valid"
+        every { authManager.getToken(any()) } returns "sk-valid"
         coEvery { api.chatCompletions(any()) } throws httpException(503)
 
         try {
@@ -187,7 +187,7 @@ class DeepSeekProviderAdapterTest {
 
     @Test
     fun `throws after exhausting retries on HTTP 504`() = runTest {
-        coEvery { authManager.getToken(any()) } returns "sk-valid"
+        every { authManager.getToken(any()) } returns "sk-valid"
         coEvery { api.chatCompletions(any()) } throws httpException(504)
 
         try {
@@ -202,7 +202,7 @@ class DeepSeekProviderAdapterTest {
 
     @Test
     fun `retries on IOException then succeeds`() = runTest {
-        coEvery { authManager.getToken(any()) } returns "sk-valid"
+        every { authManager.getToken(any()) } returns "sk-valid"
         coEvery { api.chatCompletions(any()) } throws IOException("timeout") andThen successResponse()
 
         val result = adapter.nonStreamChat(testRequest())
@@ -212,7 +212,7 @@ class DeepSeekProviderAdapterTest {
 
     @Test
     fun `throws IOException after exhausting retries`() = runTest {
-        coEvery { authManager.getToken(any()) } returns "sk-valid"
+        every { authManager.getToken(any()) } returns "sk-valid"
         coEvery { api.chatCompletions(any()) } throws IOException("always fails")
 
         try {

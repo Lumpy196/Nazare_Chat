@@ -1,5 +1,6 @@
 package com.nazare.assistant.network
 
+import android.util.Log
 import com.nazare.assistant.model.ChatError
 import com.nazare.assistant.model.ChatEvent
 import com.nazare.assistant.model.ChatRequest
@@ -28,18 +29,25 @@ class DeepSeekProviderAdapter @Inject constructor(
             ?: throw AuthException("未配置 API Key，请在设置页配置")
         authInterceptor.setToken(token)
 
-        return RetryPolicy.execute(
-            shouldRetry = { e ->
-                when (e) {
-                    is AuthException -> false
-                    is retrofit2.HttpException -> e.code() in listOf(429, 500, 502, 503, 504)
-                    is IOException -> true
-                    else -> false
+        return try {
+            val result = RetryPolicy.execute(
+                shouldRetry = { e ->
+                    when (e) {
+                        is AuthException -> false
+                        is retrofit2.HttpException -> e.code() in listOf(429, 500, 502, 503, 504)
+                        is IOException -> true
+                        else -> false
+                    }
                 }
+            ) {
+                val response = api.chatCompletions(request.toOpenAiRequest())
+                response.toChatResult()
             }
-        ) {
-            val response = api.chatCompletions(request.toOpenAiRequest())
-            response.toChatResult()
+            Log.d("ATP_API", "apiResponse: endpoint=DeepSeek/v1/chat/completions, status=success, bodyLength=${result.message.content.length}")
+            result
+        } catch (e: Exception) {
+            Log.d("ATP_API", "apiResponse: endpoint=DeepSeek/v1/chat/completions, status=error, error=${e.message}")
+            throw e
         }
     }
 

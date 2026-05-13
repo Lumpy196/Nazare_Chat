@@ -1,5 +1,6 @@
 package com.nazare.assistant.feature.chat
 
+import android.util.Log
 import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -36,6 +37,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.unit.dp
@@ -58,6 +61,10 @@ fun ChatScreen(
         if (uiState.messages.isNotEmpty()) {
             listState.animateScrollToItem(uiState.messages.size - 1)
         }
+    }
+
+    LaunchedEffect(Unit) {
+        Log.d("ATP_SCREEN", "enter: ChatScreen")
     }
 
     LaunchedEffect(Unit) {
@@ -89,6 +96,28 @@ fun ChatScreen(
                     .widthIn(max = 680.dp),
                 state = listState
             ) {
+                if (uiState.messages.isEmpty() && !uiState.sending) {
+                    item {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(32.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally
+                        ) {
+                            Text(
+                                text = "开始对话",
+                                style = MaterialTheme.typography.headlineSmall,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            Text(
+                                text = "在下方输入消息，AI 将为你提供帮助",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(top = 8.dp)
+                            )
+                        }
+                    }
+                }
                 items(uiState.messages) { message ->
                     MessageBubble(message = message)
                 }
@@ -195,10 +224,15 @@ fun ChatScreen(
 private fun MessageBubble(message: com.nazare.assistant.model.ChatMessage) {
     val isUser = message.role == ChatRole.USER
     val contentAlignment = if (isUser) Alignment.CenterEnd else Alignment.CenterStart
-    val color = if (isUser) {
+    val containerColor = if (isUser) {
         MaterialTheme.colorScheme.primaryContainer
     } else {
         MaterialTheme.colorScheme.secondaryContainer
+    }
+    val contentColor = if (isUser) {
+        MaterialTheme.colorScheme.onPrimaryContainer
+    } else {
+        MaterialTheme.colorScheme.onSecondaryContainer
     }
     val shape = RoundedCornerShape(
         topStart = if (isUser) 12.dp else 4.dp,
@@ -208,18 +242,21 @@ private fun MessageBubble(message: com.nazare.assistant.model.ChatMessage) {
     )
 
     Box(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .semantics { contentDescription = "${if (isUser) "你" else "助手"}: ${message.content}" },
         contentAlignment = contentAlignment
     ) {
         Box(
             modifier = Modifier
                 .padding(horizontal = 16.dp, vertical = 4.dp)
                 .clip(shape)
-                .background(color)
+                .background(containerColor)
                 .padding(12.dp)
         ) {
             Text(
                 text = message.content,
+                color = contentColor,
                 style = MaterialTheme.typography.bodyLarge
             )
         }

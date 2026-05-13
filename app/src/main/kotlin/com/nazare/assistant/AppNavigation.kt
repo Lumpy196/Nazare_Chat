@@ -10,7 +10,9 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Chat
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
@@ -18,6 +20,8 @@ import androidx.compose.material3.NavigationRail
 import androidx.compose.material3.NavigationRailItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.windowsizeclass.WindowWidthSizeClass
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -36,10 +40,10 @@ import com.nazare.assistant.feature.chat.ChatScreen
 import com.nazare.assistant.feature.history.HistoryScreen
 import com.nazare.assistant.feature.settings.SettingsScreen
 
-sealed class Screen(val route: String, val label: String, val icon: ImageVector) {
-    data object Chat : Screen("chat", "Chat", Icons.AutoMirrored.Filled.Chat)
-    data object History : Screen("history", "History", Icons.Default.History)
-    data object Settings : Screen("settings", "Settings", Icons.Default.Settings)
+sealed class Screen(val route: String, val label: String, val title: String, val icon: ImageVector) {
+    data object Chat : Screen("chat", "Chat", "对话", Icons.AutoMirrored.Filled.Chat)
+    data object History : Screen("history", "History", "历史记录", Icons.Default.History)
+    data object Settings : Screen("settings", "Settings", "设置", Icons.Default.Settings)
 }
 
 private const val CHAT_CONVERSATION_ROUTE = "chat/{conversationId}"
@@ -47,6 +51,7 @@ private val screens = listOf(Screen.Chat, Screen.History, Screen.Settings)
 
 private val fadeDuration = 300
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AppNavigation(windowWidthSizeClass: WindowWidthSizeClass = WindowWidthSizeClass.Compact) {
     val navController = rememberNavController()
@@ -54,7 +59,23 @@ fun AppNavigation(windowWidthSizeClass: WindowWidthSizeClass = WindowWidthSizeCl
     val currentDestination = navBackStackEntry?.destination
     val useRail = windowWidthSizeClass >= WindowWidthSizeClass.Medium
 
+    val currentScreen = screens.firstOrNull { screen ->
+        when (screen) {
+            Screen.Chat -> currentDestination?.route?.startsWith("chat") == true
+            else -> currentDestination?.hierarchy?.any { it.route == screen.route } == true
+        }
+    }
+
     Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text(currentScreen?.title ?: "Nazare") },
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = MaterialTheme.colorScheme.surface,
+                    titleContentColor = MaterialTheme.colorScheme.onSurface
+                )
+            )
+        },
         bottomBar = {
             if (!useRail) {
                 NavigationBar {

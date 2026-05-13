@@ -1,5 +1,6 @@
 package com.nazare.assistant.feature.history
 
+import android.util.Log
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.ui.semantics.Role
@@ -18,6 +19,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -36,17 +38,44 @@ fun HistoryScreen(
 ) {
     val conversations by viewModel.conversations.collectAsState()
 
+    LaunchedEffect(Unit) {
+        Log.d("ATP_SCREEN", "enter: HistoryScreen")
+    }
+
     Scaffold { paddingValues ->
-        LazyColumn(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(paddingValues)
-        ) {
-            items(conversations) { conversation ->
-                HistoryListItem(
-                    conversation = conversation,
-                    onClick = { onConversationClick(conversation.id) }
+        if (conversations.isEmpty()) {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(paddingValues)
+                    .padding(32.dp),
+                horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center
+            ) {
+                Text(
+                    text = "暂无历史记录",
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
+                Text(
+                    text = "开始聊天后，会话将自动保存",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 4.dp)
+                )
+            }
+        } else {
+            LazyColumn(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(paddingValues)
+            ) {
+                items(conversations) { conversation ->
+                    HistoryListItem(
+                        conversation = conversation,
+                        onClick = { onConversationClick(conversation.id) }
+                    )
+                }
             }
         }
     }

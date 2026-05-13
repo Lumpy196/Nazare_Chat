@@ -1,5 +1,6 @@
 package com.nazare.assistant.feature.chat
 
+import android.util.Log
 import com.nazare.assistant.common.Result
 import com.nazare.assistant.database.dao.ConversationDao
 import com.nazare.assistant.database.dao.MessageDao
@@ -47,6 +48,7 @@ class ChatRepository @Inject constructor(
             // 2. Call provider API
             val provider = providerFactory.select(providerId)
             val result = provider.nonStreamChat(request)
+            Log.d("ATP_API", "apiResponse: endpoint=${providerId.name}/chat, status=success, bodyLength=${result.message.content.length}")
 
             // 3. Update user message to SUCCESS
             messageDao.update(userMessageId, userContent, "success")
@@ -72,6 +74,7 @@ class ChatRepository @Inject constructor(
             Result.Success(result)
         } catch (e: Exception) {
             // 6. On failure, update user message to ERROR
+            Log.d("ATP_API", "apiResponse: endpoint=${providerId.name}/chat, status=error, error=${e.message}")
             messageDao.update(userMessageId, userContent, "error")
             val chatError = ErrorMapper.map(e)
             Result.Error(ChatException(chatError))
