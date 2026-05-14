@@ -6,7 +6,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 An Android (Kotlin) AI chat assistant that calls LLM provider APIs directly from the client — no self-hosted gateway. Copilot API is the first provider target, with a secondary provider slot reserved.
 
-Read `AI-客户端架构设计.md` for the full architecture design document.
+Read `AI-客户端架构设计.md` for the full architecture design document. Read `docs/design-constraints.md` for UI design constraints (color, typography, spacing, animation, accessibility).
 
 ## Tech Stack
 
@@ -63,7 +63,7 @@ Currently Week 2 complete, entering Week 3 (SSE streaming):
 - Room database: 5 entity tables + DAOs, persistence verified across restarts
 - AuthManager: EncryptedSharedPreferences (Android Keystore + AES-256-GCM)
 - SettingsScreen: provider switching + token config with save confirmation + status indicator
-- App navigation: bottom bar (Chat / History / Settings)
+- App navigation: ModalNavigationDrawer sidebar (Chat / History / Settings)
 
 ## Key Conventions
 
@@ -71,4 +71,5 @@ Currently Week 2 complete, entering Week 3 (SSE streaming):
 - Exponential backoff via `RetryPolicy`: 1s, 2s, 4s, max 3 retries; AuthFailed and ProtocolError do not auto-retry
 - `requestId` propagated through all layers via `RequestId` coroutine context element
 - `Result<T>` (Success/Error/Loading) is the return type for async operations
-- ADB on-device test artifacts (screenshots, UI dumps, logs, etc.) are archived under `A:\Project\nazare_test_screenshots`, organized as `<date>_<sprint>_<scenario>` subdirectories, e.g. `2026-05-11_w2d5_network-retry/`
+- ADB on-device test artifacts (screenshots, UI dumps, logs, screen recordings, etc.) are archived under `A:\Project\nazare_test_screenshots`, organized as `<date>_<sprint>_<scenario>` subdirectories, e.g. `2026-05-11_w2d5_network-retry/`
+- Screen recording via scrcpy (MediaProjection API, works on ColorOS where `screenrecord` is unavailable): `scrcpy -dNr <output.mp4> --time-limit <seconds>` (use `-d` for USB device, `-N` no-display, `-r` record)

@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_provider_label">Provider 选择</string>
+    <string name="settings_credential_label">凭据配置</string>
+    <string name="settings_token_label">API Token</string>
+    <string name="settings_token_placeholder_configured">已存储，重新输入将覆盖</string>
+    <string name="settings_token_placeholder_empty">请输入 API Token</string>
+    <string name="settings_save">保存</string>
+    <string name="settings_saved">已保存</string>
+    <string name="settings_configured">已配置</string>
+    <string name="settings_not_configured">未配置</string>
+</resources>

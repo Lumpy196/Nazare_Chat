@@ -24,7 +24,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -37,10 +36,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.nazare.assistant.model.ChatRole
@@ -63,158 +63,98 @@ fun ChatScreen(
         }
     }
 
-    LaunchedEffect(Unit) {
-        Log.d("ATP_SCREEN", "enter: ChatScreen")
-    }
+    LaunchedEffect(Unit) { Log.d("ATP_SCREEN", "enter: ChatScreen") }
 
     LaunchedEffect(Unit) {
         viewModel.sideEffect.collect { effect ->
             when (effect) {
-                is ChatSideEffect.ShowToast -> {
-                    Toast.makeText(context, effect.message, Toast.LENGTH_SHORT).show()
-                }
-                is ChatSideEffect.NavigateToSettings -> {
-                    onNavigateToSettings()
-                }
-                is ChatSideEffect.ShowRetryPrompt -> {
-                    // Handled by error state in UI
-                }
+                is ChatSideEffect.ShowToast -> Toast.makeText(context, effect.message, Toast.LENGTH_SHORT).show()
+                is ChatSideEffect.NavigateToSettings -> onNavigateToSettings()
+                is ChatSideEffect.ShowRetryPrompt -> { /* handled by error state */ }
             }
         }
     }
 
-    Scaffold { paddingValues ->
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(paddingValues)
-                .imePadding()
+    Column(modifier = Modifier.fillMaxSize()) {
+        LazyColumn(
+            modifier = Modifier.weight(1f).widthIn(max = 680.dp),
+            state = listState
         ) {
-            LazyColumn(
-                modifier = Modifier
-                    .weight(1f)
-                    .widthIn(max = 680.dp),
-                state = listState
-            ) {
-                if (uiState.messages.isEmpty() && !uiState.sending) {
-                    item {
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(32.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally
-                        ) {
-                            Text(
-                                text = "开始对话",
-                                style = MaterialTheme.typography.headlineSmall,
-                                color = MaterialTheme.colorScheme.onSurface
-                            )
-                            Text(
-                                text = "在下方输入消息，AI 将为你提供帮助",
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.padding(top = 8.dp)
-                            )
+            if (uiState.messages.isEmpty() && !uiState.sending) {
+                item {
+                    Column(
+                        modifier = Modifier.fillMaxWidth().padding(32.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        Text(stringResource(R.string.chat_welcome_title), style = MaterialTheme.typography.headlineSmall, color = MaterialTheme.colorScheme.onSurface)
+                        Text(stringResource(R.string.chat_welcome_subtitle), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 8.dp))
+                    }
+                }
+            }
+            items(uiState.messages) { msg -> MessageBubble(message = msg) }
+            if (uiState.sending) {
+                item {
+                    Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            CircularProgressIndicator(modifier = Modifier.padding(16.dp))
+                            Text(stringResource(R.string.chat_sending), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
                 }
-                items(uiState.messages) { message ->
-                    MessageBubble(message = message)
-                }
-                if (uiState.sending) {
-                    item {
-                        Box(
-                            modifier = Modifier.fillMaxWidth(),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                CircularProgressIndicator(modifier = Modifier.padding(16.dp))
-                                Text(
-                                    text = "发送中...",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-                        }
-                    }
-                } else if (uiState.retrying) {
-                    item {
-                        Box(
-                            modifier = Modifier.fillMaxWidth(),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                CircularProgressIndicator(modifier = Modifier.padding(16.dp))
-                                Text(
-                                    text = "网络恢复，正在重试...",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
+            } else if (uiState.retrying) {
+                item {
+                    Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            CircularProgressIndicator(modifier = Modifier.padding(16.dp))
+                            Text(stringResource(R.string.chat_retrying), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
                 }
-                uiState.error?.let { error ->
-                    item {
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(16.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally
-                        ) {
-                            Text(
-                                text = error.description,
-                                color = MaterialTheme.colorScheme.error,
-                                style = MaterialTheme.typography.bodyMedium
-                            )
-                            if (!uiState.retrying) {
-                                IconButton(
-                                    onClick = {
-                                        val messageId = uiState.regeneratingMessageId
-                                            ?: uiState.messages.lastOrNull { it.role == ChatRole.USER }?.id
-                                        messageId?.let {
-                                            viewModel.onIntent(ChatIntent.Regenerate(it))
-                                        }
-                                    }
-                                ) {
-                                    Icon(
-                                        Icons.Default.Refresh,
-                                        contentDescription = "重试",
-                                        tint = MaterialTheme.colorScheme.error
-                                    )
-                                }
+            }
+            uiState.error?.let { error ->
+                item {
+                    Column(modifier = Modifier.fillMaxWidth().padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text(error.description, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
+                        if (!uiState.retrying) {
+                            IconButton(onClick = {
+                                val mid = uiState.regeneratingMessageId ?: uiState.messages.lastOrNull { it.role == ChatRole.USER }?.id
+                                mid?.let { viewModel.onIntent(ChatIntent.Regenerate(it)) }
+                            }) {
+                                Icon(Icons.Default.Refresh, contentDescription = stringResource(R.string.chat_retry), tint = MaterialTheme.colorScheme.error)
                             }
                         }
                     }
                 }
             }
+        }
 
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(8.dp),
-                verticalAlignment = Alignment.Bottom
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .navigationBarsPadding()
+                .imePadding()
+                .padding(horizontal = 16.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.Bottom
+        ) {
+            OutlinedTextField(
+                value = inputText,
+                onValueChange = { inputText = it },
+                modifier = Modifier.weight(1f),
+                placeholder = { Text(stringResource(R.string.chat_placeholder)) },
+                enabled = !uiState.sending
+            )
+            IconButton(
+                onClick = {
+                    if (inputText.isNotBlank()) {
+                        focusManager.clearFocus()
+                        keyboardController?.hide()
+                        viewModel.onIntent(ChatIntent.SendMessage(inputText))
+                        inputText = ""
+                    }
+                },
+                enabled = !uiState.sending && inputText.isNotBlank()
             ) {
-                OutlinedTextField(
-                    value = inputText,
-                    onValueChange = { inputText = it },
-                    modifier = Modifier.weight(1f),
-                    placeholder = { Text("输入消息...") },
-                    enabled = !uiState.sending
-                )
-                IconButton(
-                    onClick = {
-                        if (inputText.isNotBlank()) {
-                            focusManager.clearFocus()
-                            keyboardController?.hide()
-                            viewModel.onIntent(ChatIntent.SendMessage(inputText))
-                            inputText = ""
-                        }
-                    },
-                    enabled = !uiState.sending && inputText.isNotBlank()
-                ) {
-                    Icon(Icons.AutoMirrored.Filled.Send, contentDescription = "发送")
-                }
+                Icon(Icons.AutoMirrored.Filled.Send, contentDescription = stringResource(R.string.chat_send))
             }
         }
     }
@@ -223,42 +163,20 @@ fun ChatScreen(
 @Composable
 private fun MessageBubble(message: com.nazare.assistant.model.ChatMessage) {
     val isUser = message.role == ChatRole.USER
-    val contentAlignment = if (isUser) Alignment.CenterEnd else Alignment.CenterStart
-    val containerColor = if (isUser) {
-        MaterialTheme.colorScheme.primaryContainer
-    } else {
-        MaterialTheme.colorScheme.secondaryContainer
-    }
-    val contentColor = if (isUser) {
-        MaterialTheme.colorScheme.onPrimaryContainer
-    } else {
-        MaterialTheme.colorScheme.onSecondaryContainer
-    }
+    val containerColor = if (isUser) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.secondaryContainer
+    val contentColor = if (isUser) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSecondaryContainer
     val shape = RoundedCornerShape(
         topStart = if (isUser) 12.dp else 4.dp,
         topEnd = if (isUser) 4.dp else 12.dp,
-        bottomStart = 12.dp,
-        bottomEnd = 12.dp
+        bottomStart = 12.dp, bottomEnd = 12.dp
     )
-
+    val description = "${stringResource(if (isUser) R.string.chat_role_you else R.string.chat_role_assistant)}: ${message.content}"
     Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .semantics { contentDescription = "${if (isUser) "你" else "助手"}: ${message.content}" },
-        contentAlignment = contentAlignment
+        modifier = Modifier.fillMaxWidth().semantics { contentDescription = description },
+        contentAlignment = if (isUser) Alignment.CenterEnd else Alignment.CenterStart
     ) {
-        Box(
-            modifier = Modifier
-                .padding(horizontal = 16.dp, vertical = 4.dp)
-                .clip(shape)
-                .background(containerColor)
-                .padding(12.dp)
-        ) {
-            Text(
-                text = message.content,
-                color = contentColor,
-                style = MaterialTheme.typography.bodyLarge
-            )
+        Box(modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp).clip(shape).background(containerColor).padding(12.dp)) {
+            Text(message.content, color = contentColor, style = MaterialTheme.typography.bodyLarge)
         }
     }
 }

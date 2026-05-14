@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="chat_welcome_title">开始对话</string>
+    <string name="chat_welcome_subtitle">在下方输入消息，AI 将为你提供帮助</string>
+    <string name="chat_placeholder">输入消息…</string>
+    <string name="chat_send">发送</string>
+    <string name="chat_retry">重试</string>
+    <string name="chat_sending">发送中…</string>
+    <string name="chat_retrying">网络恢复，正在重试…</string>
+    <string name="chat_new_conversation">新对话</string>
+    <string name="chat_role_you">你</string>
+    <string name="chat_role_assistant">助手</string>
+</resources>

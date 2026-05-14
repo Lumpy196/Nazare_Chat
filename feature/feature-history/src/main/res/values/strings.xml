@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="history_empty_title">暂无历史记录</string>
+    <string name="history_empty_subtitle">开始聊天后，会话将自动保存</string>
+    <string name="history_new_conversation">新对话</string>
+    <string name="history_open_label">打开会话: %1$s</string>
+</resources>

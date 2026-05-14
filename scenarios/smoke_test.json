@@ -1,0 +1,44 @@
+{
+  "name": "Nazare AI Assistant Smoke Test",
+  "description": "Core flow: launch → chat → history → settings → send message",
+  "steps": [
+    {
+      "action": "打开 Nazare AI Assistant 应用",
+      "verification": "ChatScreen 显示，底部导航栏可见",
+      "expectedLogcat": [
+        { "tag": "ATP_SCREEN", "pattern": "enter: MainActivity" },
+        { "tag": "ATP_SCREEN", "pattern": "enter: ChatScreen" }
+      ]
+    },
+    {
+      "action": "点击底部导航栏的 Settings 按钮",
+      "verification": "跳转到 SettingsScreen，显示 Provider 选择和凭据配置",
+      "expectedLogcat": [
+        { "tag": "ATP_SCREEN", "pattern": "enter: SettingsScreen" }
+      ]
+    },
+    {
+      "action": "点击底部导航栏的 History 按钮",
+      "verification": "跳转到 HistoryScreen，显示对话历史列表",
+      "expectedLogcat": [
+        { "tag": "ATP_SCREEN", "pattern": "enter: HistoryScreen" }
+      ]
+    },
+    {
+      "action": "点击底部导航栏的 Chat 按钮",
+      "verification": "返回 ChatScreen",
+      "expectedLogcat": [
+        { "tag": "ATP_SCREEN", "pattern": "enter: ChatScreen" }
+      ]
+    },
+    {
+      "action": "在输入框输入 'Hello' 并点击发送按钮",
+      "verification": "消息发送成功，AI 回复显示在屏幕上",
+      "expectedLogcat": [
+        { "tag": "ATP_RENDER", "pattern": "sending=true" },
+        { "tag": "ATP_API", "pattern": "status=success" },
+        { "tag": "ATP_RENDER", "pattern": "result=success" }
+      ]
+    }
+  ]
+}

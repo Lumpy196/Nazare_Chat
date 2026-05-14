@@ -25,8 +25,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.res.stringResource
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.nazare.assistant.database.entity.ConversationEntity
+import com.nazare.assistant.feature.history.R
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -53,12 +55,12 @@ fun HistoryScreen(
                 verticalArrangement = Arrangement.Center
             ) {
                 Text(
-                    text = "暂无历史记录",
+                    text = stringResource(R.string.history_empty_title),
                     style = MaterialTheme.typography.titleMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 Text(
-                    text = "开始聊天后，会话将自动保存",
+                    text = stringResource(R.string.history_empty_subtitle),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(top = 4.dp)
@@ -91,19 +93,20 @@ private fun HistoryListItem(
         sdf.format(Date(conversation.updatedAt))
     }
 
+    val title = conversation.title.ifBlank { stringResource(R.string.history_new_conversation) }
     Column(
         modifier = Modifier
             .fillMaxWidth()
             .clickable(
                 onClick = onClick,
                 role = Role.Button,
-                onClickLabel = "打开会话: ${conversation.title.ifBlank { "新对话" }}"
+                onClickLabel = stringResource(R.string.history_open_label, title)
             )
             .padding(horizontal = 16.dp, vertical = 12.dp)
-            .semantics { contentDescription = conversation.title.ifBlank { "新对话" } }
+            .semantics { contentDescription = title }
     ) {
         Text(
-            text = conversation.title.ifBlank { "新对话" },
+            text = conversation.title.ifBlank { stringResource(R.string.history_new_conversation) },
             style = MaterialTheme.typography.bodyLarge,
             maxLines = 1
         )

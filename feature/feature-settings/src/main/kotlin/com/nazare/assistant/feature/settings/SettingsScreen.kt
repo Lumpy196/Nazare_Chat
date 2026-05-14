@@ -27,8 +27,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
+import com.nazare.assistant.feature.settings.R
 import com.nazare.assistant.model.ProviderId
 import kotlinx.coroutines.delay
 
@@ -60,7 +62,7 @@ fun SettingsScreen(
                 .padding(16.dp)
         ) {
             Text(
-                text = "Provider 选择",
+                text = stringResource(R.string.settings_provider_label),
                 style = MaterialTheme.typography.titleMedium
             )
 
@@ -83,7 +85,7 @@ fun SettingsScreen(
 
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    text = "凭据配置",
+                    text = stringResource(R.string.settings_credential_label),
                     style = MaterialTheme.typography.titleMedium
                 )
                 Spacer(modifier = Modifier.width(12.dp))
@@ -91,7 +93,7 @@ fun SettingsScreen(
                     MaterialTheme.colorScheme.primary
                 else
                     MaterialTheme.colorScheme.error
-                val statusText = if (tokenConfigured) "已配置" else "未配置"
+                val statusText = if (tokenConfigured) stringResource(R.string.settings_configured) else stringResource(R.string.settings_not_configured)
                 Text(
                     text = statusText,
                     color = statusColor,
@@ -105,9 +107,9 @@ fun SettingsScreen(
                 value = token,
                 onValueChange = { token = it },
                 modifier = Modifier.fillMaxWidth(),
-                label = { Text("API Token") },
+                label = { Text(stringResource(R.string.settings_token_label)) },
                 placeholder = {
-                    Text(if (tokenConfigured) "已存储，重新输入将覆盖" else "请输入 API Token")
+                    Text(if (tokenConfigured) stringResource(R.string.settings_token_placeholder_configured) else stringResource(R.string.settings_token_placeholder_empty))
                 }
             )
 
@@ -122,13 +124,13 @@ fun SettingsScreen(
                     enabled = token.isNotBlank(),
                     modifier = Modifier.padding(top = 8.dp)
                 ) {
-                    Text("保存")
+                    Text(stringResource(R.string.settings_save))
                 }
 
                 if (saveConfirmed) {
                     Spacer(modifier = Modifier.width(12.dp))
                     Text(
-                        text = "已保存",
+                        text = stringResource(R.string.settings_saved),
                         color = MaterialTheme.colorScheme.primary,
                         style = MaterialTheme.typography.bodyMedium
                     )
