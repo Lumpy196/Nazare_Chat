@@ -3,6 +3,9 @@ package com.nazare.assistant.feature.chat
 import android.util.Log
 import android.widget.Toast
 import com.nazare.assistant.common.AtpLogTags
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -21,6 +24,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -99,7 +103,15 @@ fun ChatScreen(
                     }
                 }
             }
-            items(uiState.messages) { msg -> MessageBubble(message = msg) }
+            itemsIndexed(uiState.messages) { _, msg ->
+                AnimatedVisibility(
+                    visible = true,
+                    enter = fadeIn(animationSpec = tween(300)) +
+                            slideInVertically(animationSpec = tween(300)) { it / 4 }
+                ) {
+                    MessageBubble(message = msg)
+                }
+            }
             if (uiState.streaming) {
                 item {
                     TypingIndicator(modifier = Modifier.padding(start = 20.dp, top = 4.dp, bottom = 4.dp))
@@ -120,6 +132,22 @@ fun ChatScreen(
                             CircularProgressIndicator(modifier = Modifier.padding(16.dp))
                             Text(stringResource(R.string.chat_retrying), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
+                    }
+                }
+            }
+            uiState.lastTokenUsage?.let { usage ->
+                if (!uiState.streaming && !uiState.sending && !uiState.retrying && uiState.messages.isNotEmpty()) {
+                    item {
+                        Text(
+                            text = ChatConstants.TOKEN_USAGE_LABEL.format(
+                                usage.promptTokens, usage.completionTokens
+                            ),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 20.dp, vertical = 4.dp)
+                        )
                     }
                 }
             }

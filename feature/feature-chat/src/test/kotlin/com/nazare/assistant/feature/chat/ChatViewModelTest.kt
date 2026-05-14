@@ -7,10 +7,12 @@ import com.nazare.assistant.database.dao.MessageDao
 import com.nazare.assistant.database.entity.ConversationEntity
 import com.nazare.assistant.database.entity.MessageEntity
 import com.nazare.assistant.model.ChatError
+import com.nazare.assistant.model.ChatEvent
 import com.nazare.assistant.model.ChatMessage
 import com.nazare.assistant.model.ChatResult
 import com.nazare.assistant.model.ChatRole
 import com.nazare.assistant.model.ProviderId
+import com.nazare.assistant.model.TokenUsage
 import com.nazare.assistant.network.ChatException
 import com.nazare.assistant.common.NetworkMonitor
 import com.nazare.assistant.provider.ProviderRepository
@@ -551,5 +553,147 @@ class ChatViewModelTest {
 
         assertNotNull(viewModel.uiState.value.regeneratingMessageId)
         assertEquals(ChatError.NETWORK_ERROR, viewModel.uiState.value.error)
+    }
+
+    // ── Streaming tests ──
+
+    private fun ChatViewModelTest.streamingSetup(): ChatViewModel {
+        every { providerRepository.getCurrentProvider() } returns ProviderId.DEEPSEEK
+        coEvery { conversationDao.getRecent() } returns null
+        val vm = ChatViewModel(
+            savedStateHandle, sendMessageUseCase, streamMessageUseCase, chatRepository,
+            providerRepository, conversationDao, messageDao, networkMonitor
+        )
+        return vm
+    }
+
+    private fun streamingEvents(vararg contents: String): kotlinx.coroutines.flow.Flow<ChatEvent> {
+        val events = mutableListOf<ChatEvent>()
+        contents.forEachIndexed { i, c ->
+            events.add(ChatEvent.ChatDelta(c))
+        }
+        events.add(ChatEvent.ChatDone(
+            fullContent = contents.joinToString(""),
+            tokenUsage = TokenUsage(promptTokens = 10, completionTokens = contents.size, totalTokens = 10 + contents.size)
+        ))
+        return flowOf(*events.toTypedArray())
+    }
+
+    @Test
+    fun `streamSend accumulates deltas and sets done state`() = runTest(testDispatcher) {
+        val vm = streamingSetup()
+        every { streamMessageUseCase.invoke(any(), any(), any(), any()) } returns
+            streamingEvents("Hello", " world", "!")
+
+        vm.onIntent(ChatIntent.SendMessage("Hello"))
+        advanceUntilIdle()
+
+        val state = vm.uiState.value
+        assertFalse(state.streaming)
+        assertEquals(2, state.messages.size)
+        assertEquals("Hello world!", state.messages[1].content)
+        assertEquals(ChatRole.ASSISTANT, state.messages[1].role)
+    }
+
+    @Test
+    fun `streamSend sets tokenUsage on ChatDone`() = runTest(testDispatcher) {
+        val vm = streamingSetup()
+        every { streamMessageUseCase.invoke(any(), any(), any(), any()) } returns
+            streamingEvents("Hi")
+
+        vm.onIntent(ChatIntent.SendMessage("Hi"))
+        advanceUntilIdle()
+
+        val usage = vm.uiState.value.lastTokenUsage
+        assertNotNull(usage)
+        assertEquals(10, usage!!.promptTokens)
+        assertEquals(1, usage.completionTokens)
+    }
+
+    @Test
+    fun `streamSend ignores second send while streaming`() = runTest(testDispatcher) {
+        val vm = streamingSetup()
+        every { streamMessageUseCase.invoke(any(), any(), any(), any()) } returns
+            kotlinx.coroutines.flow.flow {
+                emit(ChatEvent.ChatDelta("first"))
+                kotlinx.coroutines.delay(Long.MAX_VALUE)
+            }
+
+        vm.onIntent(ChatIntent.SendMessage("first"))
+        advanceUntilIdle()
+        assertTrue(vm.uiState.value.streaming)
+
+        vm.onIntent(ChatIntent.SendMessage("second"))
+        advanceUntilIdle()
+
+        assertEquals(1, vm.uiState.value.messages.count { it.role == ChatRole.USER })
+    }
+
+    @Test
+    fun `streamSend error sets streaming false and error state`() = runTest(testDispatcher) {
+        val vm = streamingSetup()
+        coEvery { chatRepository.fallbackProviderId(any()) } returns null
+        every { streamMessageUseCase.invoke(any(), any(), any(), any()) } returns
+            kotlinx.coroutines.flow.flow<ChatEvent> {
+                throw java.io.IOException("network lost")
+            }
+
+        vm.onIntent(ChatIntent.SendMessage("test"))
+        advanceUntilIdle()
+
+        val state = vm.uiState.value
+        assertFalse(state.streaming)
+        assertEquals(ChatError.NETWORK_ERROR, state.error)
+    }
+
+    @Test
+    fun `streamCancel preserves partial content without error`() = runTest(testDispatcher) {
+        val vm = streamingSetup()
+        every { streamMessageUseCase.invoke(any(), any(), any(), any()) } returns
+            kotlinx.coroutines.flow.flow {
+                emit(ChatEvent.ChatDelta("partial"))
+                kotlinx.coroutines.delay(Long.MAX_VALUE)
+            }
+
+        vm.onIntent(ChatIntent.SendMessage("test"))
+        advanceUntilIdle()
+        assertTrue(vm.uiState.value.streaming)
+
+        vm.onIntent(ChatIntent.Cancel)
+        advanceUntilIdle()
+
+        val state = vm.uiState.value
+        assertFalse(state.streaming)
+        assertNull(state.error)
+    }
+
+    @Test
+    fun `streamSend AUTH_FAILED maps to error state`() = runTest(testDispatcher) {
+        val vm = streamingSetup()
+        coEvery { chatRepository.fallbackProviderId(any()) } returns null
+        every { streamMessageUseCase.invoke(any(), any(), any(), any()) } returns
+            kotlinx.coroutines.flow.flow<ChatEvent> {
+                throw com.nazare.assistant.network.AuthException("bad token")
+            }
+
+        vm.onIntent(ChatIntent.SendMessage("test"))
+        advanceUntilIdle()
+
+        assertEquals(ChatError.AUTH_FAILED, vm.uiState.value.error)
+        assertFalse(vm.uiState.value.streaming)
+    }
+
+    @Test
+    fun `streamSend persists user message before API call`() = runTest(testDispatcher) {
+        val vm = streamingSetup()
+        every { streamMessageUseCase.invoke(any(), any(), any(), any()) } returns
+            streamingEvents("ok")
+
+        vm.onIntent(ChatIntent.SendMessage("test"))
+        advanceUntilIdle()
+
+        coVerify { chatRepository.persistUserMessage(any(), any(), "test", any()) }
+        coVerify { chatRepository.markUserMessageSent(any(), "test") }
+        coVerify { chatRepository.persistAssistantMessage(any(), any(), "ok", any()) }
     }
 }

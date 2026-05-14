@@ -19,6 +19,7 @@ import com.nazare.assistant.network.ChatException
 import com.nazare.assistant.network.ErrorMapper
 import com.nazare.assistant.provider.ProviderRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -142,7 +143,8 @@ class ChatViewModel @Inject constructor(
                         sending = false,
                         retrying = false,
                         regeneratingMessageId = null,
-                        lastFailedMessageId = null
+                        lastFailedMessageId = null,
+                        lastTokenUsage = result.data.tokenUsage
                     )
                     Log.d(AtpLogTags.RENDER, "renderState: screen=Chat, sending=false, result=success")
                 }
@@ -221,7 +223,8 @@ class ChatViewModel @Inject constructor(
                             _uiState.value = _uiState.value.copy(
                                 messages = msgs,
                                 streaming = false,
-                                regeneratingMessageId = null
+                                regeneratingMessageId = null,
+                                lastTokenUsage = event.tokenUsage
                             )
                             chatRepository.persistAssistantMessage(assistantId, conversationId, event.fullContent)
                             Log.d(AtpLogTags.RENDER, "renderState: screen=Chat, streaming=false, result=success")
@@ -229,12 +232,52 @@ class ChatViewModel @Inject constructor(
                     }
                 }
             } catch (e: Exception) {
-                val chatError = when (e) {
+                if (e is CancellationException) throw e
+                var chatError = when (e) {
                     is ChatException -> e.error
                     is AuthException -> ChatError.AUTH_FAILED
                     is IOException -> ChatError.NETWORK_ERROR
                     else -> ErrorMapper.map(e)
                 }
+
+                // Auto-fallback: try the other provider on network/server errors
+                if (chatError == ChatError.NETWORK_ERROR || chatError == ChatError.PROVIDER_UNAVAILABLE) {
+                    val fallbackId = chatRepository.fallbackProviderId(
+                        providerRepository.getCurrentProvider()
+                    )
+                    if (fallbackId != null) {
+                        val fallbackRequest = com.nazare.assistant.model.ChatRequest(
+                            messages = history + userMsg,
+                            providerId = fallbackId,
+                            model = fallbackId.defaultModel
+                        )
+                        val fallbackResult = chatRepository.tryFallbackNonStream(fallbackId, fallbackRequest)
+                        if (fallbackResult != null) {
+                            _uiState.value = _uiState.value.copy(
+                                streaming = false,
+                                sending = false,
+                                retrying = false,
+                                regeneratingMessageId = null,
+                                lastFailedMessageId = null,
+                                lastTokenUsage = fallbackResult.tokenUsage
+                            )
+                            chatRepository.markUserMessageSent(userMsg.id, content)
+                            chatRepository.persistAssistantMessage(
+                                fallbackResult.message.id, conversationId,
+                                fallbackResult.message.content
+                            )
+                            _sideEffect.send(ChatSideEffect.ShowToast(
+                                ChatConstants.FALLBACK_PROVIDER_TOAST.format(
+                                    providerRepository.getCurrentProvider().name,
+                                    fallbackId.name
+                                )
+                            ))
+                            Log.d(AtpLogTags.RENDER, "renderState: screen=Chat, streaming=false, result=success (fallback to ${fallbackId.name})")
+                            return@launch
+                        }
+                    }
+                }
+
                 _uiState.value = _uiState.value.copy(
                     streaming = false,
                     error = chatError,

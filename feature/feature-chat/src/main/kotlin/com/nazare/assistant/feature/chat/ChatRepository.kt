@@ -87,6 +87,34 @@ class ChatRepository @Inject constructor(
         return provider.streamChat(request)
     }
 
+    /** Returns the other registered provider, or null if only one is available. */
+    fun fallbackProviderId(primary: ProviderId): ProviderId? {
+        val other = when (primary) {
+            ProviderId.COPILOT -> ProviderId.DEEPSEEK
+            ProviderId.DEEPSEEK -> ProviderId.COPILOT
+        }
+        return if (providerFactory.hasProvider(other)) other else null
+    }
+
+    /**
+     * Attempts a non-streaming call via [fallbackProviderId].
+     * Returns null if no fallback is available or if the fallback also fails.
+     */
+    suspend fun tryFallbackNonStream(
+        fallbackId: ProviderId,
+        request: ChatRequest
+    ): ChatResult? {
+        return try {
+            val provider = providerFactory.select(fallbackId)
+            val result = provider.nonStreamChat(request)
+            Log.d(AtpLogTags.API, "apiResponse: endpoint=${fallbackId.name}/chat (fallback), status=success, bodyLength=${result.message.content.length}")
+            result
+        } catch (e: Exception) {
+            Log.d(AtpLogTags.API, "apiResponse: endpoint=${fallbackId.name}/chat (fallback), status=error, error=${e.message}")
+            null
+        }
+    }
+
     suspend fun persistUserMessage(
         messageId: String,
         conversationId: String,

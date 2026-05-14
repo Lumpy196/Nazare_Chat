@@ -11,4 +11,7 @@ class ProviderFactory @Inject constructor(
     fun select(providerId: ProviderId): ChatProvider =
         providers[providerId]
             ?: error(ProviderMessages.PROVIDER_NOT_REGISTERED.format(providerId))
+
+    fun hasProvider(providerId: ProviderId): Boolean =
+        providers.containsKey(providerId)
 }
