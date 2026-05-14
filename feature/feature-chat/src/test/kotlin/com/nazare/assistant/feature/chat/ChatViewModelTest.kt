@@ -44,6 +44,8 @@ class ChatViewModelTest {
 
     private lateinit var savedStateHandle: SavedStateHandle
     private lateinit var sendMessageUseCase: SendMessageUseCase
+    private lateinit var streamMessageUseCase: StreamMessageUseCase
+    private lateinit var chatRepository: ChatRepository
     private lateinit var providerRepository: ProviderRepository
     private lateinit var conversationDao: ConversationDao
     private lateinit var messageDao: MessageDao
@@ -56,23 +58,29 @@ class ChatViewModelTest {
         Dispatchers.setMain(testDispatcher)
         savedStateHandle = mockk()
         sendMessageUseCase = mockk()
+        streamMessageUseCase = mockk()
+        chatRepository = mockk()
         providerRepository = mockk()
         conversationDao = mockk()
         messageDao = mockk()
         networkMonitor = mockk()
 
         every { savedStateHandle.get<String>("conversationId") } returns null
-        every { providerRepository.getCurrentProvider() } returns ProviderId.DEEPSEEK
+        every { providerRepository.getCurrentProvider() } returns ProviderId.COPILOT
         every { networkMonitor.isConnected } returns flowOf(true)
         coEvery { conversationDao.getRecent() } returns null
         coJustRun { providerRepository.switchProvider(any()) }
         coJustRun { conversationDao.insert(any()) }
         coJustRun { messageDao.insert(any()) }
         coJustRun { messageDao.update(any(), any(), any()) }
+        coJustRun { chatRepository.persistUserMessage(any(), any(), any(), any()) }
+        coJustRun { chatRepository.markUserMessageSent(any(), any()) }
+        coJustRun { chatRepository.markUserMessageFailed(any(), any()) }
+        coJustRun { chatRepository.persistAssistantMessage(any(), any(), any(), any()) }
 
         viewModel = ChatViewModel(
-            savedStateHandle, sendMessageUseCase, providerRepository,
-            conversationDao, messageDao, networkMonitor
+            savedStateHandle, sendMessageUseCase, streamMessageUseCase, chatRepository,
+            providerRepository, conversationDao, messageDao, networkMonitor
         )
     }
 
@@ -93,8 +101,8 @@ class ChatViewModelTest {
     fun `initial state uses provider from repository`() = runTest(testDispatcher) {
         every { providerRepository.getCurrentProvider() } returns ProviderId.COPILOT
         val vm = ChatViewModel(
-            savedStateHandle, sendMessageUseCase, providerRepository,
-            conversationDao, messageDao, networkMonitor
+            savedStateHandle, sendMessageUseCase, streamMessageUseCase, chatRepository,
+            providerRepository, conversationDao, messageDao, networkMonitor
         )
 
         advanceUntilIdle()
@@ -121,8 +129,8 @@ class ChatViewModelTest {
         coEvery { messageDao.getByConversationOnce("conv-1") } returns listOf(msg)
 
         val vm = ChatViewModel(
-            savedStateHandle, sendMessageUseCase, providerRepository,
-            conversationDao, messageDao, networkMonitor
+            savedStateHandle, sendMessageUseCase, streamMessageUseCase, chatRepository,
+            providerRepository, conversationDao, messageDao, networkMonitor
         )
         advanceUntilIdle()
 
@@ -142,8 +150,8 @@ class ChatViewModelTest {
         coEvery { messageDao.getByConversationOnce("conv-nav") } returns listOf(msg)
 
         val vm = ChatViewModel(
-            savedStateHandle, sendMessageUseCase, providerRepository,
-            conversationDao, messageDao, networkMonitor
+            savedStateHandle, sendMessageUseCase, streamMessageUseCase, chatRepository,
+            providerRepository, conversationDao, messageDao, networkMonitor
         )
         advanceUntilIdle()
 
@@ -159,8 +167,8 @@ class ChatViewModelTest {
         coEvery { conversationDao.getRecent() } returns null
 
         val vm = ChatViewModel(
-            savedStateHandle, sendMessageUseCase, providerRepository,
-            conversationDao, messageDao, networkMonitor
+            savedStateHandle, sendMessageUseCase, streamMessageUseCase, chatRepository,
+            providerRepository, conversationDao, messageDao, networkMonitor
         )
         advanceUntilIdle()
 
@@ -234,8 +242,8 @@ class ChatViewModelTest {
         coEvery { messageDao.getByConversationOnce("existing-id") } returns emptyList()
 
         val vm = ChatViewModel(
-            savedStateHandle, sendMessageUseCase, providerRepository,
-            conversationDao, messageDao, networkMonitor
+            savedStateHandle, sendMessageUseCase, streamMessageUseCase, chatRepository,
+            providerRepository, conversationDao, messageDao, networkMonitor
         )
         advanceUntilIdle()
         assertEquals("existing-id", vm.uiState.value.conversationId)
@@ -345,8 +353,8 @@ class ChatViewModelTest {
     fun `SwitchProvider toggles from DEEPSEEK to COPILOT`() = runTest(testDispatcher) {
         every { providerRepository.getCurrentProvider() } returns ProviderId.DEEPSEEK
         val vm = ChatViewModel(
-            savedStateHandle, sendMessageUseCase, providerRepository,
-            conversationDao, messageDao, networkMonitor
+            savedStateHandle, sendMessageUseCase, streamMessageUseCase, chatRepository,
+            providerRepository, conversationDao, messageDao, networkMonitor
         )
 
         vm.onIntent(ChatIntent.SwitchProvider)
@@ -360,8 +368,8 @@ class ChatViewModelTest {
     fun `SwitchProvider toggles from COPILOT to DEEPSEEK`() = runTest(testDispatcher) {
         every { providerRepository.getCurrentProvider() } returns ProviderId.COPILOT
         val vm = ChatViewModel(
-            savedStateHandle, sendMessageUseCase, providerRepository,
-            conversationDao, messageDao, networkMonitor
+            savedStateHandle, sendMessageUseCase, streamMessageUseCase, chatRepository,
+            providerRepository, conversationDao, messageDao, networkMonitor
         )
 
         vm.onIntent(ChatIntent.SwitchProvider)

@@ -1,6 +1,7 @@
 package com.nazare.assistant.feature.chat
 
 import android.util.Log
+import com.nazare.assistant.common.AtpLogTags
 import com.nazare.assistant.common.Result
 import com.nazare.assistant.database.dao.ConversationDao
 import com.nazare.assistant.database.dao.MessageDao
@@ -48,7 +49,7 @@ class ChatRepository @Inject constructor(
             // 2. Call provider API
             val provider = providerFactory.select(providerId)
             val result = provider.nonStreamChat(request)
-            Log.d("ATP_API", "apiResponse: endpoint=${providerId.name}/chat, status=success, bodyLength=${result.message.content.length}")
+            Log.d(AtpLogTags.API, "apiResponse: endpoint=${providerId.name}/chat, status=success, bodyLength=${result.message.content.length}")
 
             // 3. Update user message to SUCCESS
             messageDao.update(userMessageId, userContent, "success")
@@ -74,7 +75,7 @@ class ChatRepository @Inject constructor(
             Result.Success(result)
         } catch (e: Exception) {
             // 6. On failure, update user message to ERROR
-            Log.d("ATP_API", "apiResponse: endpoint=${providerId.name}/chat, status=error, error=${e.message}")
+            Log.d(AtpLogTags.API, "apiResponse: endpoint=${providerId.name}/chat, status=error, error=${e.message}")
             messageDao.update(userMessageId, userContent, "error")
             val chatError = ErrorMapper.map(e)
             Result.Error(ChatException(chatError))
@@ -86,7 +87,57 @@ class ChatRepository @Inject constructor(
         return provider.streamChat(request)
     }
 
-    suspend fun createConversation(providerId: ProviderId, title: String = "新对话"): ConversationEntity {
+    suspend fun persistUserMessage(
+        messageId: String,
+        conversationId: String,
+        content: String,
+        status: String = "sending"
+    ) {
+        messageDao.insert(
+            MessageEntity(
+                id = messageId,
+                conversationId = conversationId,
+                role = "user",
+                content = content,
+                status = status,
+                createdAt = System.currentTimeMillis()
+            )
+        )
+    }
+
+    suspend fun persistAssistantMessage(
+        messageId: String,
+        conversationId: String,
+        content: String,
+        status: String = "success"
+    ) {
+        messageDao.insert(
+            MessageEntity(
+                id = messageId,
+                conversationId = conversationId,
+                role = "assistant",
+                content = content,
+                status = status,
+                createdAt = System.currentTimeMillis()
+            )
+        )
+        conversationDao.getById(conversationId)?.let { conv ->
+            conversationDao.update(conv.copy(updatedAt = System.currentTimeMillis()))
+        }
+    }
+
+    suspend fun markUserMessageSent(messageId: String, content: String) {
+        messageDao.update(messageId, content, "success")
+    }
+
+    suspend fun markUserMessageFailed(messageId: String, content: String) {
+        messageDao.update(messageId, content, "error")
+    }
+
+    suspend fun createConversation(
+        providerId: ProviderId,
+        title: String = ChatConstants.DEFAULT_CONVERSATION_TITLE
+    ): ConversationEntity {
         val conversation = ConversationEntity(
             id = java.util.UUID.randomUUID().toString(),
             title = title,

@@ -1,5 +1,6 @@
 package com.nazare.assistant.network
 
+import com.google.gson.Gson
 import com.nazare.assistant.model.ChatMessage
 import com.nazare.assistant.model.ChatRequest
 import com.nazare.assistant.model.ChatRole
@@ -13,6 +14,7 @@ import io.mockk.coEvery
 import io.mockk.every
 import io.mockk.mockk
 import kotlinx.coroutines.test.runTest
+import okhttp3.OkHttpClient
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
@@ -27,6 +29,8 @@ class DeepSeekProviderAdapterTest {
     private lateinit var api: DeepSeekApiService
     private lateinit var authManager: AuthManager
     private lateinit var authInterceptor: AuthInterceptor
+    private lateinit var streamingClient: OkHttpClient
+    private lateinit var gson: Gson
     private lateinit var adapter: DeepSeekProviderAdapter
 
     @Before
@@ -34,7 +38,9 @@ class DeepSeekProviderAdapterTest {
         api = mockk()
         authManager = mockk(relaxed = true)
         authInterceptor = AuthInterceptor()
-        adapter = DeepSeekProviderAdapter(api, authManager, authInterceptor)
+        streamingClient = mockk()
+        gson = Gson()
+        adapter = DeepSeekProviderAdapter(api, authManager, authInterceptor, streamingClient, gson)
     }
 
     private fun testRequest() = ChatRequest(

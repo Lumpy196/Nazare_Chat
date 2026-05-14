@@ -2,6 +2,7 @@ package com.nazare.assistant.feature.history
 
 import android.util.Log
 import androidx.compose.foundation.clickable
+import com.nazare.assistant.common.AtpLogTags
 import androidx.compose.foundation.layout.Column
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -41,7 +42,7 @@ fun HistoryScreen(
     val conversations by viewModel.conversations.collectAsState()
 
     LaunchedEffect(Unit) {
-        Log.d("ATP_SCREEN", "enter: HistoryScreen")
+        Log.d(AtpLogTags.SCREEN, "enter: HistoryScreen")
     }
 
     Scaffold { paddingValues ->

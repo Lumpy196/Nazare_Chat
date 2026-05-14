@@ -7,7 +7,8 @@ data class OpenAiStreamChunk(
     val `object`: String,
     val created: Long,
     val model: String,
-    val choices: List<OpenAiStreamChoice>
+    val choices: List<OpenAiStreamChoice>,
+    val usage: OpenAiUsage? = null
 )
 
 data class OpenAiStreamChoice(

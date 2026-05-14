@@ -2,6 +2,13 @@ package com.nazare.assistant.feature.chat
 
 import android.util.Log
 import android.widget.Toast
+import com.nazare.assistant.common.AtpLogTags
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -18,6 +25,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Send
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -57,13 +65,13 @@ fun ChatScreen(
     val focusManager = LocalFocusManager.current
     val keyboardController = LocalSoftwareKeyboardController.current
 
-    LaunchedEffect(uiState.messages.size) {
+    LaunchedEffect(uiState.messages.size, uiState.streaming) {
         if (uiState.messages.isNotEmpty()) {
             listState.animateScrollToItem(uiState.messages.size - 1)
         }
     }
 
-    LaunchedEffect(Unit) { Log.d("ATP_SCREEN", "enter: ChatScreen") }
+    LaunchedEffect(Unit) { Log.d(AtpLogTags.SCREEN, "enter: ChatScreen") }
 
     LaunchedEffect(Unit) {
         viewModel.sideEffect.collect { effect ->
@@ -92,7 +100,11 @@ fun ChatScreen(
                 }
             }
             items(uiState.messages) { msg -> MessageBubble(message = msg) }
-            if (uiState.sending) {
+            if (uiState.streaming) {
+                item {
+                    TypingIndicator(modifier = Modifier.padding(start = 20.dp, top = 4.dp, bottom = 4.dp))
+                }
+            } else if (uiState.sending) {
                 item {
                     Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -141,20 +153,30 @@ fun ChatScreen(
                 onValueChange = { inputText = it },
                 modifier = Modifier.weight(1f),
                 placeholder = { Text(stringResource(R.string.chat_placeholder)) },
-                enabled = !uiState.sending
+                enabled = !uiState.sending && !uiState.streaming
             )
-            IconButton(
-                onClick = {
-                    if (inputText.isNotBlank()) {
-                        focusManager.clearFocus()
-                        keyboardController?.hide()
-                        viewModel.onIntent(ChatIntent.SendMessage(inputText))
-                        inputText = ""
-                    }
-                },
-                enabled = !uiState.sending && inputText.isNotBlank()
-            ) {
-                Icon(Icons.AutoMirrored.Filled.Send, contentDescription = stringResource(R.string.chat_send))
+            if (uiState.streaming) {
+                IconButton(onClick = { viewModel.onIntent(ChatIntent.Cancel) }) {
+                    Icon(
+                        Icons.Default.Close,
+                        contentDescription = stringResource(R.string.chat_stop),
+                        tint = MaterialTheme.colorScheme.error
+                    )
+                }
+            } else {
+                IconButton(
+                    onClick = {
+                        if (inputText.isNotBlank()) {
+                            focusManager.clearFocus()
+                            keyboardController?.hide()
+                            viewModel.onIntent(ChatIntent.SendMessage(inputText))
+                            inputText = ""
+                        }
+                    },
+                    enabled = !uiState.sending && inputText.isNotBlank()
+                ) {
+                    Icon(Icons.AutoMirrored.Filled.Send, contentDescription = stringResource(R.string.chat_send))
+                }
             }
         }
     }
@@ -178,5 +200,36 @@ private fun MessageBubble(message: com.nazare.assistant.model.ChatMessage) {
         Box(modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp).clip(shape).background(containerColor).padding(12.dp)) {
             Text(message.content, color = contentColor, style = MaterialTheme.typography.bodyLarge)
         }
+    }
+}
+
+@Composable
+private fun TypingIndicator(modifier: Modifier = Modifier) {
+    val infiniteTransition = rememberInfiniteTransition()
+    val dotPhase by infiniteTransition.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(1200, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart
+        )
+    )
+    val dots = when {
+        dotPhase < 0.33f -> "●"
+        dotPhase < 0.66f -> "●●"
+        else -> "●●●"
+    }
+    Box(
+        modifier = modifier
+            .clip(RoundedCornerShape(topStart = 4.dp, topEnd = 12.dp, bottomStart = 12.dp, bottomEnd = 12.dp))
+            .background(MaterialTheme.colorScheme.secondaryContainer)
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        contentAlignment = Alignment.CenterStart
+    ) {
+        Text(
+            text = dots,
+            style = MaterialTheme.typography.bodyLarge,
+            color = MaterialTheme.colorScheme.onSecondaryContainer
+        )
     }
 }

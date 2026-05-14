@@ -2,6 +2,7 @@ package com.nazare.assistant.feature.chat
 
 import android.util.Log
 import androidx.lifecycle.SavedStateHandle
+import com.nazare.assistant.common.AtpLogTags
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.nazare.assistant.common.NetworkMonitor
@@ -9,9 +10,11 @@ import com.nazare.assistant.common.Result
 import com.nazare.assistant.database.dao.ConversationDao
 import com.nazare.assistant.database.dao.MessageDao
 import com.nazare.assistant.model.ChatError
+import com.nazare.assistant.model.ChatEvent
 import com.nazare.assistant.model.ChatMessage
 import com.nazare.assistant.model.ChatRole
 import com.nazare.assistant.model.ProviderId
+import com.nazare.assistant.network.AuthException
 import com.nazare.assistant.network.ChatException
 import com.nazare.assistant.network.ErrorMapper
 import com.nazare.assistant.provider.ProviderRepository
@@ -25,12 +28,16 @@ import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
+import java.io.IOException
+import java.util.UUID
 import javax.inject.Inject
 
 @HiltViewModel
 class ChatViewModel @Inject constructor(
     private val savedStateHandle: SavedStateHandle,
     private val sendMessageUseCase: SendMessageUseCase,
+    private val streamMessageUseCase: StreamMessageUseCase,
+    private val chatRepository: ChatRepository,
     private val providerRepository: ProviderRepository,
     private val conversationDao: ConversationDao,
     private val messageDao: MessageDao,
@@ -47,6 +54,11 @@ class ChatViewModel @Inject constructor(
 
     private var sendJob: Job? = null
     private var retryObserver: Job? = null
+
+    private val errorHandler = ChatErrorHandler(
+        sideEffect = _sideEffect,
+        onNetworkRetry = { content -> startNetworkRetry(content) }
+    )
 
     init {
         val navigationConvId = savedStateHandle.get<String>("conversationId")
@@ -93,11 +105,19 @@ class ChatViewModel @Inject constructor(
     }
 
     private fun sendMessage(content: String) {
-        if (_uiState.value.sending) return
+        if (_uiState.value.sending || _uiState.value.streaming) return
 
+        if (providerRepository.getCurrentProvider().supportsStreaming) {
+            streamMessageInternal(content)
+        } else {
+            nonStreamMessageInternal(content)
+        }
+    }
+
+    private fun nonStreamMessageInternal(content: String) {
         sendJob = viewModelScope.launch {
             _uiState.value = _uiState.value.copy(sending = true, error = null)
-            Log.d("ATP_RENDER", "renderState: screen=Chat, sending=true, error=null")
+            Log.d(AtpLogTags.RENDER, "renderState: screen=Chat, sending=true, error=null")
 
             val userMsg = ChatMessage(role = ChatRole.USER, content = content)
 
@@ -124,7 +144,7 @@ class ChatViewModel @Inject constructor(
                         regeneratingMessageId = null,
                         lastFailedMessageId = null
                     )
-                    Log.d("ATP_RENDER", "renderState: screen=Chat, sending=false, result=success")
+                    Log.d(AtpLogTags.RENDER, "renderState: screen=Chat, sending=false, result=success")
                 }
                 is Result.Error -> {
                     val chatError = when (val t = result.throwable) {
@@ -136,28 +156,92 @@ class ChatViewModel @Inject constructor(
                         error = chatError,
                         lastFailedMessageId = if (chatError is ChatError) userMsg.id else null
                     )
-                    Log.d("ATP_RENDER", "renderState: screen=Chat, sending=false, error=${chatError.name}")
-                    when (chatError) {
-                        ChatError.AUTH_FAILED -> {
-                            _sideEffect.send(
-                                ChatSideEffect.ShowToast("凭据无效，请在设置页配置 API Key")
+                    Log.d(AtpLogTags.RENDER, "renderState: screen=Chat, sending=false, error=${chatError.name}")
+                    errorHandler.handle(chatError, _uiState.value.activeProvider.name, content)
+                }
+                is Result.Loading -> { /* no-op */ }
+            }
+        }
+    }
+
+    private fun streamMessageInternal(content: String) {
+        sendJob = viewModelScope.launch {
+            _uiState.value = _uiState.value.copy(
+                sending = true,
+                streaming = true,
+                error = null,
+                lastFailedMessageId = null
+            )
+            Log.d(AtpLogTags.RENDER, "renderState: screen=Chat, sending=true, streaming=true")
+
+            val userMsg = ChatMessage(role = ChatRole.USER, content = content)
+            val conversationId = ensureConversation()
+
+            _uiState.value = _uiState.value.copy(
+                messages = _uiState.value.messages + userMsg,
+                conversationId = conversationId,
+                regeneratingMessageId = userMsg.id
+            )
+
+            chatRepository.persistUserMessage(userMsg.id, conversationId, content)
+            chatRepository.markUserMessageSent(userMsg.id, content)
+
+            val assistantId = UUID.randomUUID().toString()
+            val assistantMsg = ChatMessage(id = assistantId, role = ChatRole.ASSISTANT, content = "")
+            _uiState.value = _uiState.value.copy(
+                messages = _uiState.value.messages + assistantMsg,
+                sending = false
+            )
+
+            val history = _uiState.value.messages.dropLast(2)
+
+            try {
+                streamMessageUseCase(
+                    content = content,
+                    userMessageId = userMsg.id,
+                    conversationId = conversationId,
+                    history = history
+                ).collect { event ->
+                    when (event) {
+                        is ChatEvent.ChatDelta -> {
+                            val msgs = _uiState.value.messages.toMutableList()
+                            val lastIdx = msgs.lastIndex
+                            val current = msgs[lastIdx]
+                            msgs[lastIdx] = current.copy(content = current.content + event.content)
+                            _uiState.value = _uiState.value.copy(messages = msgs)
+                        }
+                        is ChatEvent.ChatDone -> {
+                            val msgs = _uiState.value.messages.toMutableList()
+                            val lastIdx = msgs.lastIndex
+                            msgs[lastIdx] = ChatMessage(
+                                id = assistantId,
+                                role = ChatRole.ASSISTANT,
+                                content = event.fullContent
                             )
-                            _sideEffect.send(ChatSideEffect.NavigateToSettings(_uiState.value.activeProvider.name))
-                        }
-                        ChatError.RATE_LIMITED -> {
-                            _sideEffect.send(ChatSideEffect.ShowToast("请求频率过高，请稍后重试"))
-                        }
-                        ChatError.NETWORK_ERROR, ChatError.PROVIDER_UNAVAILABLE -> {
-                            _sideEffect.send(ChatSideEffect.ShowToast(chatError.description))
-                            // Start observing network for auto-retry
-                            startNetworkRetry(content)
-                        }
-                        else -> {
-                            _sideEffect.send(ChatSideEffect.ShowToast(chatError.description))
+                            _uiState.value = _uiState.value.copy(
+                                messages = msgs,
+                                streaming = false,
+                                regeneratingMessageId = null
+                            )
+                            chatRepository.persistAssistantMessage(assistantId, conversationId, event.fullContent)
+                            Log.d(AtpLogTags.RENDER, "renderState: screen=Chat, streaming=false, result=success")
                         }
                     }
                 }
-                is Result.Loading -> { /* no-op */ }
+            } catch (e: Exception) {
+                val chatError = when (e) {
+                    is ChatException -> e.error
+                    is AuthException -> ChatError.AUTH_FAILED
+                    is IOException -> ChatError.NETWORK_ERROR
+                    else -> ErrorMapper.map(e)
+                }
+                _uiState.value = _uiState.value.copy(
+                    streaming = false,
+                    error = chatError,
+                    lastFailedMessageId = userMsg.id
+                )
+                Log.d(AtpLogTags.RENDER, "renderState: screen=Chat, streaming=false, error=${chatError.name}")
+                errorHandler.handle(chatError, _uiState.value.activeProvider.name, content)
             }
         }
     }
@@ -168,7 +252,7 @@ class ChatViewModel @Inject constructor(
             val providerId = providerRepository.getCurrentProvider()
             val conv = com.nazare.assistant.database.entity.ConversationEntity(
                 id = java.util.UUID.randomUUID().toString(),
-                title = "新对话",
+                title = ChatConstants.DEFAULT_CONVERSATION_TITLE,
                 updatedAt = System.currentTimeMillis(),
                 providerId = providerId.name
             )
@@ -209,7 +293,7 @@ class ChatViewModel @Inject constructor(
                 .filter { it }
                 .collect {
                     _uiState.value = _uiState.value.copy(retrying = true)
-                    Log.d("ATP_RENDER", "renderState: screen=Chat, retrying=true")
+                    Log.d(AtpLogTags.RENDER, "renderState: screen=Chat, retrying=true")
                     sendMessage(content)
                     retryObserver?.cancel()
                 }
@@ -221,7 +305,7 @@ class ChatViewModel @Inject constructor(
         sendJob = null
         _uiState.value = _uiState.value.copy(sending = false, streaming = false)
         viewModelScope.launch {
-            _sideEffect.send(ChatSideEffect.ShowToast("已取消"))
+            _sideEffect.send(ChatSideEffect.ShowToast(ChatConstants.CANCEL_TOAST))
         }
     }
 
@@ -233,7 +317,8 @@ class ChatViewModel @Inject constructor(
         providerRepository.switchProvider(newProvider)
         _uiState.value = _uiState.value.copy(activeProvider = newProvider)
         viewModelScope.launch {
-            _sideEffect.send(ChatSideEffect.ShowToast("已切换到 ${newProvider.name}"))
+            _sideEffect.send(ChatSideEffect.ShowToast(
+                ChatConstants.SWITCH_PROVIDER_TOAST.format(newProvider.name)))
         }
     }
 }

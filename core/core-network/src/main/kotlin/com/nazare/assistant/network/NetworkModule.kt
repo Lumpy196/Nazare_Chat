@@ -1,6 +1,11 @@
 package com.nazare.assistant.network
 
+import com.google.gson.Gson
 import com.nazare.assistant.model.ProviderId
+import com.nazare.assistant.network.NetworkConstants.CONNECT_TIMEOUT_SECONDS
+import com.nazare.assistant.network.NetworkConstants.DEEPSEEK_BASE_URL
+import com.nazare.assistant.network.NetworkConstants.READ_TIMEOUT_SECONDS
+import com.nazare.assistant.network.NetworkConstants.STREAMING_READ_TIMEOUT_SECONDS
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
@@ -11,6 +16,7 @@ import okhttp3.logging.HttpLoggingInterceptor
 import retrofit2.Retrofit
 import retrofit2.converter.gson.GsonConverterFactory
 import java.util.concurrent.TimeUnit
+import javax.inject.Named
 import javax.inject.Singleton
 
 @Module
@@ -25,16 +31,34 @@ object NetworkModule {
             .addInterceptor(HttpLoggingInterceptor().apply {
                 level = HttpLoggingInterceptor.Level.HEADERS
             })
-            .connectTimeout(30, TimeUnit.SECONDS)
-            .readTimeout(30, TimeUnit.SECONDS)
+            .connectTimeout(CONNECT_TIMEOUT_SECONDS, TimeUnit.SECONDS)
+            .readTimeout(READ_TIMEOUT_SECONDS, TimeUnit.SECONDS)
             .build()
     }
 
     @Provides
     @Singleton
+    @Named("streaming")
+    fun provideStreamingOkHttpClient(authInterceptor: AuthInterceptor): OkHttpClient {
+        return OkHttpClient.Builder()
+            .addInterceptor(authInterceptor)
+            .addInterceptor(HttpLoggingInterceptor().apply {
+                level = HttpLoggingInterceptor.Level.HEADERS
+            })
+            .connectTimeout(CONNECT_TIMEOUT_SECONDS, TimeUnit.SECONDS)
+            .readTimeout(STREAMING_READ_TIMEOUT_SECONDS, TimeUnit.SECONDS)
+            .build()
+    }
+
+    @Provides
+    @Singleton
+    fun provideGson(): Gson = Gson()
+
+    @Provides
+    @Singleton
     fun provideDeepSeekApiService(okHttpClient: OkHttpClient): DeepSeekApiService {
         return Retrofit.Builder()
-            .baseUrl("https://api.deepseek.com/")
+            .baseUrl(DEEPSEEK_BASE_URL)
             .client(okHttpClient)
             .addConverterFactory(GsonConverterFactory.create())
             .build()

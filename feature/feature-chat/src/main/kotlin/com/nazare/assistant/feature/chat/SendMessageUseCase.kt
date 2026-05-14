@@ -20,10 +20,7 @@ class SendMessageUseCase @Inject constructor(
         history: List<ChatMessage>
     ): Result<ChatResult> {
         val providerId = providerRepository.getCurrentProvider()
-        val model = when (providerId) {
-            ProviderId.COPILOT -> "gpt-4.1"
-            ProviderId.DEEPSEEK -> "deepseek-v4-flash"
-        }
+        val model = providerId.defaultModel
         val userMessage = ChatMessage(
             id = userMessageId,
             role = ChatRole.USER,

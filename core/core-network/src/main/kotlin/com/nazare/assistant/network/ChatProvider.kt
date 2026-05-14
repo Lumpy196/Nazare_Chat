@@ -9,8 +9,18 @@ import kotlinx.coroutines.flow.Flow
 
 interface ChatProvider {
     val id: ProviderId
-    suspend fun nonStreamChat(request: ChatRequest): ChatResult
+
+    /**
+     * Returns a [Flow] of [ChatEvent] for real-time token-by-token output.
+     *
+     * Contract: every implementation MUST eventually emit a terminal event
+     * ([ChatEvent.ChatDone]) or throw an exception.  A Flow that completes
+     * without emitting ChatDone is a violation — callers rely on ChatDone
+     * to finalize the UI state and persist the message.
+     */
     fun streamChat(request: ChatRequest): Flow<ChatEvent>
+
+    suspend fun nonStreamChat(request: ChatRequest): ChatResult
     fun estimateToken(request: ChatRequest): Int
     fun mapError(throwable: Throwable): ChatError
 }

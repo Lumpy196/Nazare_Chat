@@ -9,5 +9,6 @@ class ProviderFactory @Inject constructor(
     private val providers: Map<ProviderId, @JvmSuppressWildcards ChatProvider>
 ) {
     fun select(providerId: ProviderId): ChatProvider =
-        providers[providerId] ?: error("No ChatProvider registered for $providerId")
+        providers[providerId]
+            ?: error(ProviderMessages.PROVIDER_NOT_REGISTERED.format(providerId))
 }

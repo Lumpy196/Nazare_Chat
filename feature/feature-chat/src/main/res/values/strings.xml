@@ -10,4 +10,5 @@
     <string name="chat_new_conversation">新对话</string>
     <string name="chat_role_you">你</string>
     <string name="chat_role_assistant">助手</string>
+    <string name="chat_stop">停止</string>
 </resources>

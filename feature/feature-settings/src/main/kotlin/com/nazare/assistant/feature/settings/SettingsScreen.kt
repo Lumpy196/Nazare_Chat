@@ -2,6 +2,7 @@ package com.nazare.assistant.feature.settings
 
 import android.util.Log
 import androidx.compose.foundation.layout.Column
+import com.nazare.assistant.common.AtpLogTags
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -51,7 +52,7 @@ fun SettingsScreen(
     }
 
     LaunchedEffect(Unit) {
-        Log.d("ATP_SCREEN", "enter: SettingsScreen")
+        Log.d(AtpLogTags.SCREEN, "enter: SettingsScreen")
     }
 
     Scaffold { paddingValues ->

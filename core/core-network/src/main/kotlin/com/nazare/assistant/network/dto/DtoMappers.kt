@@ -6,9 +6,10 @@ import com.nazare.assistant.model.ChatResult
 import com.nazare.assistant.model.ChatRole
 import com.nazare.assistant.model.TokenUsage
 
-fun ChatRequest.toOpenAiRequest(): OpenAiChatRequest = OpenAiChatRequest(
+fun ChatRequest.toOpenAiRequest(stream: Boolean = false): OpenAiChatRequest = OpenAiChatRequest(
     model = model,
     messages = messages.map { it.toOpenAiMessage() },
+    stream = stream,
     temperature = temperature,
     topP = topP,
     maxTokens = maxTokens
