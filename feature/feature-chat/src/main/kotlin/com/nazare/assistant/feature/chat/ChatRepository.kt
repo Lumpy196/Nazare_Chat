@@ -184,4 +184,17 @@ class ChatRepository @Inject constructor(
 
     suspend fun getConversation(id: String): ConversationEntity? =
         conversationDao.getById(id)
+
+    suspend fun deleteConversation(id: String) {
+        conversationDao.deleteById(id)
+    }
+
+    suspend fun conversationExists(id: String): Boolean =
+        conversationDao.getById(id) != null
+
+    suspend fun getRecentConversationWithMessages(): Pair<ConversationEntity?, List<ChatMessage>> {
+        val conv = conversationDao.getRecent()
+        val messages = if (conv != null) loadMessages(conv.id) else emptyList()
+        return conv to messages
+    }
 }

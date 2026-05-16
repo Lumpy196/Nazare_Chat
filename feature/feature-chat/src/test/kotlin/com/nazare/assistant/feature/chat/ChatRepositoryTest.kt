@@ -244,4 +244,39 @@ class ChatRepositoryTest {
         assertNotNull(result)
         assertEquals("Test", result!!.title)
     }
+
+    @Test
+    fun `persistUserMessage inserts with correct fields`() = runTest {
+        repository.persistUserMessage("msg-99", "conv-99", "Hello", "sending")
+
+        coVerify {
+            messageDao.insert(match { entity ->
+                entity.id == "msg-99" &&
+                entity.conversationId == "conv-99" &&
+                entity.content == "Hello" &&
+                entity.status == "sending" &&
+                entity.role == "user"
+            })
+        }
+    }
+
+    @Test
+    fun `persistAssistantMessage updates conversation timestamp`() = runTest {
+        val conv = TestFixtures.testConversation(id = "conv-1", updatedAt = 1000L)
+        coEvery { conversationDao.getById("conv-1") } returns conv
+
+        repository.persistAssistantMessage("msg-a", "conv-1", "response")
+
+        coVerify {
+            conversationDao.update(match { it.updatedAt > 1000L })
+        }
+        coVerify {
+            messageDao.insert(match { entity ->
+                entity.id == "msg-a" &&
+                entity.role == "assistant" &&
+                entity.content == "response" &&
+                entity.status == "success"
+            })
+        }
+    }
 }

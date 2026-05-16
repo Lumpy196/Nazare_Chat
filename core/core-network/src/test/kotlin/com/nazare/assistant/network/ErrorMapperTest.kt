@@ -80,6 +80,16 @@ class ErrorMapperTest {
         assertEquals(ChatError.UNKNOWN, ErrorMapper.map(RuntimeException("something went wrong")))
     }
 
+    @Test
+    fun `HTTP 404 maps to UNKNOWN`() {
+        assertEquals(ChatError.UNKNOWN, ErrorMapper.map(httpException(404)))
+    }
+
+    @Test
+    fun `HTTP 408 maps to UNKNOWN`() {
+        assertEquals(ChatError.UNKNOWN, ErrorMapper.map(httpException(408)))
+    }
+
     private fun httpException(code: Int): HttpException {
         val mock: HttpException = mockk()
         every { mock.code() } returns code

@@ -6,6 +6,7 @@ import com.nazare.assistant.model.ChatMessage
 import com.nazare.assistant.model.ChatResult
 import com.nazare.assistant.model.ChatRole
 import com.nazare.assistant.model.ProviderId
+import com.nazare.assistant.database.dao.ProviderConfigDao
 import com.nazare.assistant.network.ChatException
 import com.nazare.assistant.provider.ProviderRepository
 import io.mockk.coEvery
@@ -22,13 +23,16 @@ class SendMessageUseCaseTest {
 
     private lateinit var chatRepository: ChatRepository
     private lateinit var providerRepository: ProviderRepository
+    private lateinit var providerConfigDao: ProviderConfigDao
     private lateinit var useCase: SendMessageUseCase
 
     @Before
     fun setup() {
         chatRepository = mockk()
         providerRepository = mockk()
-        useCase = SendMessageUseCase(chatRepository, providerRepository)
+        providerConfigDao = mockk()
+        coEvery { providerConfigDao.getById(any()) } returns null
+        useCase = SendMessageUseCase(chatRepository, providerRepository, providerConfigDao)
     }
 
     private fun successResult() = TestFixtures.testResult(content = "Hello back!")
@@ -149,5 +153,17 @@ class SendMessageUseCaseTest {
                 any()
             )
         }
+    }
+
+    @Test
+    fun `non-ChatException propagated as Result Error`() = runTest {
+        every { providerRepository.getCurrentProvider() } returns ProviderId.DEEPSEEK
+        val runtimeEx = RuntimeException("unexpected failure")
+        coEvery { chatRepository.sendMessage(any(), any(), any(), any()) } returns Result.Error(runtimeEx)
+
+        val result = useCase("Hi", "msg-1", "conv-1", emptyList())
+
+        assertTrue(result is Result.Error)
+        assertEquals(runtimeEx, (result as Result.Error).throwable)
     }
 }

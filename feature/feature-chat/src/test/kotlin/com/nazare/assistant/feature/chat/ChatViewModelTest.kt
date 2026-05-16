@@ -2,8 +2,6 @@ package com.nazare.assistant.feature.chat
 
 import androidx.lifecycle.SavedStateHandle
 import com.nazare.assistant.common.Result
-import com.nazare.assistant.database.dao.ConversationDao
-import com.nazare.assistant.database.dao.MessageDao
 import com.nazare.assistant.database.entity.ConversationEntity
 import com.nazare.assistant.database.entity.MessageEntity
 import com.nazare.assistant.model.ChatError
@@ -49,8 +47,6 @@ class ChatViewModelTest {
     private lateinit var streamMessageUseCase: StreamMessageUseCase
     private lateinit var chatRepository: ChatRepository
     private lateinit var providerRepository: ProviderRepository
-    private lateinit var conversationDao: ConversationDao
-    private lateinit var messageDao: MessageDao
     private lateinit var networkMonitor: NetworkMonitor
     private lateinit var viewModel: ChatViewModel
     private val testDispatcher = StandardTestDispatcher()
@@ -63,18 +59,16 @@ class ChatViewModelTest {
         streamMessageUseCase = mockk()
         chatRepository = mockk()
         providerRepository = mockk()
-        conversationDao = mockk()
-        messageDao = mockk()
         networkMonitor = mockk()
 
         every { savedStateHandle.get<String>("conversationId") } returns null
         every { providerRepository.getCurrentProvider() } returns ProviderId.COPILOT
         every { networkMonitor.isConnected } returns flowOf(true)
-        coEvery { conversationDao.getRecent() } returns null
+        coEvery { chatRepository.getRecentConversationWithMessages() } returns (null to emptyList())
+        coEvery { chatRepository.conversationExists(any()) } returns false
         coJustRun { providerRepository.switchProvider(any()) }
-        coJustRun { conversationDao.insert(any()) }
-        coJustRun { messageDao.insert(any()) }
-        coJustRun { messageDao.update(any(), any(), any()) }
+        coEvery { chatRepository.createConversation(any(), any()) } returns TestFixtures.testConversation()
+        coEvery { chatRepository.conversationExists(any()) } returns true
         coJustRun { chatRepository.persistUserMessage(any(), any(), any(), any()) }
         coJustRun { chatRepository.markUserMessageSent(any(), any()) }
         coJustRun { chatRepository.markUserMessageFailed(any(), any()) }
@@ -82,7 +76,7 @@ class ChatViewModelTest {
 
         viewModel = ChatViewModel(
             savedStateHandle, sendMessageUseCase, streamMessageUseCase, chatRepository,
-            providerRepository, conversationDao, messageDao, networkMonitor
+            providerRepository, networkMonitor
         )
     }
 
@@ -104,7 +98,7 @@ class ChatViewModelTest {
         every { providerRepository.getCurrentProvider() } returns ProviderId.COPILOT
         val vm = ChatViewModel(
             savedStateHandle, sendMessageUseCase, streamMessageUseCase, chatRepository,
-            providerRepository, conversationDao, messageDao, networkMonitor
+            providerRepository, networkMonitor
         )
 
         advanceUntilIdle()
@@ -127,12 +121,12 @@ class ChatViewModelTest {
     fun `loads most recent conversation from database`() = runTest(testDispatcher) {
         val conv = TestFixtures.testConversation()
         val msg = TestFixtures.testMessageEntity()
-        coEvery { conversationDao.getRecent() } returns conv
-        coEvery { messageDao.getByConversationOnce("conv-1") } returns listOf(msg)
+        val chatMsg = msg.toChatMessage()
+        coEvery { chatRepository.getRecentConversationWithMessages() } returns (conv to listOf(chatMsg))
 
         val vm = ChatViewModel(
             savedStateHandle, sendMessageUseCase, streamMessageUseCase, chatRepository,
-            providerRepository, conversationDao, messageDao, networkMonitor
+            providerRepository, networkMonitor
         )
         advanceUntilIdle()
 
@@ -148,12 +142,12 @@ class ChatViewModelTest {
         every { savedStateHandle.get<String>("conversationId") } returns "conv-nav"
         val conv = TestFixtures.testConversation(id = "conv-nav", title = "Nav Chat", updatedAt = 2000L, providerId = "COPILOT")
         val msg = TestFixtures.testMessageEntity(id = "msg-nav", conversationId = "conv-nav", role = "assistant", content = "Hi", createdAt = 600L)
-        coEvery { conversationDao.getById("conv-nav") } returns conv
-        coEvery { messageDao.getByConversationOnce("conv-nav") } returns listOf(msg)
+        coEvery { chatRepository.getConversation("conv-nav") } returns conv
+        coEvery { chatRepository.loadMessages("conv-nav") } returns listOf(msg.toChatMessage())
 
         val vm = ChatViewModel(
             savedStateHandle, sendMessageUseCase, streamMessageUseCase, chatRepository,
-            providerRepository, conversationDao, messageDao, networkMonitor
+            providerRepository, networkMonitor
         )
         advanceUntilIdle()
 
@@ -166,11 +160,11 @@ class ChatViewModelTest {
 
     @Test
     fun `empty database shows fresh state`() = runTest(testDispatcher) {
-        coEvery { conversationDao.getRecent() } returns null
+        coEvery { chatRepository.getRecentConversationWithMessages() } returns (null to emptyList())
 
         val vm = ChatViewModel(
             savedStateHandle, sendMessageUseCase, streamMessageUseCase, chatRepository,
-            providerRepository, conversationDao, messageDao, networkMonitor
+            providerRepository, networkMonitor
         )
         advanceUntilIdle()
 
@@ -225,27 +219,35 @@ class ChatViewModelTest {
 
     @Test
     fun `sendMessage creates conversation when conversationId is null`() = runTest(testDispatcher) {
+        coEvery { chatRepository.getRecentConversationWithMessages() } returns (null to emptyList())
+        coEvery { chatRepository.conversationExists(any()) } returns false
         coEvery { sendMessageUseCase.invoke(any(), any(), any(), any()) } returns Result.Success(successResult())
 
-        assertNull(viewModel.uiState.value.conversationId)
-        viewModel.onIntent(ChatIntent.SendMessage("Hello"))
+        val vm = ChatViewModel(
+            savedStateHandle, sendMessageUseCase, streamMessageUseCase, chatRepository,
+            providerRepository, networkMonitor
+        )
+        advanceUntilIdle()
+        assertNull(vm.uiState.value.conversationId)
+        vm.onIntent(ChatIntent.SendMessage("Hello"))
         advanceUntilIdle()
 
-        val state = viewModel.uiState.value
+        val state = vm.uiState.value
         assertNotNull(state.conversationId)
-        assertEquals("新对话", state.conversationTitle)
-        coVerify { conversationDao.insert(any()) }
+        assertTrue(state.conversationTitle.isNotEmpty())
+        coVerify { chatRepository.createConversation(any(), any()) }
     }
 
     @Test
     fun `sendMessage reuses existing conversation`() = runTest(testDispatcher) {
         val conv = TestFixtures.testConversation(id = "existing-id", title = "My Chat")
-        coEvery { conversationDao.getRecent() } returns conv
-        coEvery { messageDao.getByConversationOnce("existing-id") } returns emptyList()
+        coEvery { chatRepository.getRecentConversationWithMessages() } returns (conv to emptyList())
+        coEvery { chatRepository.conversationExists("existing-id") } returns true
+        coEvery { chatRepository.createConversation(any(), any()) } returns conv
 
         val vm = ChatViewModel(
             savedStateHandle, sendMessageUseCase, streamMessageUseCase, chatRepository,
-            providerRepository, conversationDao, messageDao, networkMonitor
+            providerRepository, networkMonitor
         )
         advanceUntilIdle()
         assertEquals("existing-id", vm.uiState.value.conversationId)
@@ -356,7 +358,7 @@ class ChatViewModelTest {
         every { providerRepository.getCurrentProvider() } returns ProviderId.DEEPSEEK
         val vm = ChatViewModel(
             savedStateHandle, sendMessageUseCase, streamMessageUseCase, chatRepository,
-            providerRepository, conversationDao, messageDao, networkMonitor
+            providerRepository, networkMonitor
         )
 
         vm.onIntent(ChatIntent.SwitchProvider)
@@ -371,7 +373,7 @@ class ChatViewModelTest {
         every { providerRepository.getCurrentProvider() } returns ProviderId.COPILOT
         val vm = ChatViewModel(
             savedStateHandle, sendMessageUseCase, streamMessageUseCase, chatRepository,
-            providerRepository, conversationDao, messageDao, networkMonitor
+            providerRepository, networkMonitor
         )
 
         vm.onIntent(ChatIntent.SwitchProvider)
@@ -437,6 +439,9 @@ class ChatViewModelTest {
 
     @Test
     fun `Regenerate truncates messages after target and re-sends`() = runTest(testDispatcher) {
+        val conv = TestFixtures.testConversation()
+        coEvery { chatRepository.createConversation(any(), any()) } returns conv
+        coEvery { chatRepository.conversationExists(any()) } returns true
         coEvery { sendMessageUseCase.invoke(any(), any(), any(), any()) } returns Result.Success(successResult())
 
         // Send first message
@@ -559,10 +564,11 @@ class ChatViewModelTest {
 
     private fun ChatViewModelTest.streamingSetup(): ChatViewModel {
         every { providerRepository.getCurrentProvider() } returns ProviderId.DEEPSEEK
-        coEvery { conversationDao.getRecent() } returns null
+        coEvery { chatRepository.getRecentConversationWithMessages() } returns (null to emptyList())
+        coEvery { chatRepository.createConversation(any(), any()) } returns TestFixtures.testConversation()
         val vm = ChatViewModel(
             savedStateHandle, sendMessageUseCase, streamMessageUseCase, chatRepository,
-            providerRepository, conversationDao, messageDao, networkMonitor
+            providerRepository, networkMonitor
         )
         return vm
     }
@@ -582,7 +588,7 @@ class ChatViewModelTest {
     @Test
     fun `streamSend accumulates deltas and sets done state`() = runTest(testDispatcher) {
         val vm = streamingSetup()
-        every { streamMessageUseCase.invoke(any(), any(), any(), any()) } returns
+        coEvery { streamMessageUseCase.invoke(any(), any(), any(), any()) } returns
             streamingEvents("Hello", " world", "!")
 
         vm.onIntent(ChatIntent.SendMessage("Hello"))
@@ -598,7 +604,7 @@ class ChatViewModelTest {
     @Test
     fun `streamSend sets tokenUsage on ChatDone`() = runTest(testDispatcher) {
         val vm = streamingSetup()
-        every { streamMessageUseCase.invoke(any(), any(), any(), any()) } returns
+        coEvery { streamMessageUseCase.invoke(any(), any(), any(), any()) } returns
             streamingEvents("Hi")
 
         vm.onIntent(ChatIntent.SendMessage("Hi"))
@@ -613,7 +619,7 @@ class ChatViewModelTest {
     @Test
     fun `streamSend ignores second send while streaming`() = runTest(testDispatcher) {
         val vm = streamingSetup()
-        every { streamMessageUseCase.invoke(any(), any(), any(), any()) } returns
+        coEvery { streamMessageUseCase.invoke(any(), any(), any(), any()) } returns
             kotlinx.coroutines.flow.flow {
                 emit(ChatEvent.ChatDelta("first"))
                 kotlinx.coroutines.delay(Long.MAX_VALUE)
@@ -633,7 +639,7 @@ class ChatViewModelTest {
     fun `streamSend error sets streaming false and error state`() = runTest(testDispatcher) {
         val vm = streamingSetup()
         coEvery { chatRepository.fallbackProviderId(any()) } returns null
-        every { streamMessageUseCase.invoke(any(), any(), any(), any()) } returns
+        coEvery { streamMessageUseCase.invoke(any(), any(), any(), any()) } returns
             kotlinx.coroutines.flow.flow<ChatEvent> {
                 throw java.io.IOException("network lost")
             }
@@ -649,7 +655,7 @@ class ChatViewModelTest {
     @Test
     fun `streamCancel preserves partial content without error`() = runTest(testDispatcher) {
         val vm = streamingSetup()
-        every { streamMessageUseCase.invoke(any(), any(), any(), any()) } returns
+        coEvery { streamMessageUseCase.invoke(any(), any(), any(), any()) } returns
             kotlinx.coroutines.flow.flow {
                 emit(ChatEvent.ChatDelta("partial"))
                 kotlinx.coroutines.delay(Long.MAX_VALUE)
@@ -671,7 +677,7 @@ class ChatViewModelTest {
     fun `streamSend AUTH_FAILED maps to error state`() = runTest(testDispatcher) {
         val vm = streamingSetup()
         coEvery { chatRepository.fallbackProviderId(any()) } returns null
-        every { streamMessageUseCase.invoke(any(), any(), any(), any()) } returns
+        coEvery { streamMessageUseCase.invoke(any(), any(), any(), any()) } returns
             kotlinx.coroutines.flow.flow<ChatEvent> {
                 throw com.nazare.assistant.network.AuthException("bad token")
             }
@@ -686,7 +692,7 @@ class ChatViewModelTest {
     @Test
     fun `streamSend persists user message before API call`() = runTest(testDispatcher) {
         val vm = streamingSetup()
-        every { streamMessageUseCase.invoke(any(), any(), any(), any()) } returns
+        coEvery { streamMessageUseCase.invoke(any(), any(), any(), any()) } returns
             streamingEvents("ok")
 
         vm.onIntent(ChatIntent.SendMessage("test"))

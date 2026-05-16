@@ -28,4 +28,10 @@ class HistoryViewModel @Inject constructor(
             }
         }
     }
+
+    fun deleteConversation(id: String) {
+        viewModelScope.launch {
+            conversationDao.deleteById(id)
+        }
+    }
 }

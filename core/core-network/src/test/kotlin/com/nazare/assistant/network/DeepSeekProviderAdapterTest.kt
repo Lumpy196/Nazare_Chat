@@ -10,11 +10,17 @@ import com.nazare.assistant.network.dto.OpenAiChoice
 import com.nazare.assistant.network.dto.OpenAiResponseMessage
 import com.nazare.assistant.network.dto.OpenAiUsage
 import com.nazare.assistant.provider.AuthManager
+import com.nazare.assistant.model.ChatEvent
 import io.mockk.coEvery
 import io.mockk.every
 import io.mockk.mockk
+import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.test.runTest
+import okhttp3.Call
 import okhttp3.OkHttpClient
+import okhttp3.Response
+import okhttp3.ResponseBody
+import okio.Buffer
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
@@ -265,5 +271,112 @@ class DeepSeekProviderAdapterTest {
             com.nazare.assistant.model.ChatError.NETWORK_ERROR,
             adapter.mapError(IOException("offline"))
         )
+    }
+
+    // ── streamChat (SSE) ──
+
+    private val SSE_SUCCESS_LINES = """
+        data: {"id":"1","object":"chat.completion.chunk","created":1,"model":"d","choices":[{"index":0,"delta":{"content":"Hello"},"finish_reason":null}]}
+        data: {"id":"2","object":"chat.completion.chunk","created":2,"model":"d","choices":[{"index":0,"delta":{"content":" world"},"finish_reason":null}]}
+        data: {"id":"3","object":"chat.completion.chunk","created":3,"model":"d","choices":[{"index":0,"delta":{"content":"!"},"finish_reason":"stop"}],"usage":{"prompt_tokens":5,"completion_tokens":3,"total_tokens":8}}
+
+    """.trimIndent() + "\n"
+
+    private fun mockStreamResponse(sseContent: String): Response {
+        val buffer = Buffer().apply { writeUtf8(sseContent) }
+        val responseBody: ResponseBody = mockk(relaxed = true)
+        every { responseBody.source() } returns buffer
+        val response: Response = mockk(relaxed = true)
+        every { response.isSuccessful } returns true
+        every { response.body } returns responseBody
+        return response
+    }
+
+    private fun mockStreamingClient(response: Response) {
+        val mockCall: Call = mockk(relaxed = true)
+        every { mockCall.execute() } returns response
+        every { streamingClient.newCall(any()) } returns mockCall
+    }
+
+    @Test
+    fun `streamChat emits ChatDelta events then ChatDone`() = runTest {
+        every { authManager.getToken(any()) } returns "sk-test"
+        mockStreamingClient(mockStreamResponse(SSE_SUCCESS_LINES))
+
+        val events = adapter.streamChat(testRequest()).toList()
+
+        // 3 deltas + 1 ChatDone = 4 events (last chunk has both delta content AND finish_reason)
+        assertEquals(4, events.size)
+        assertTrue(events[0] is ChatEvent.ChatDelta)
+        assertTrue(events[1] is ChatEvent.ChatDelta)
+        assertTrue(events[2] is ChatEvent.ChatDelta)
+        assertTrue(events[3] is ChatEvent.ChatDone)
+        assertEquals("Hello", (events[0] as ChatEvent.ChatDelta).content)
+        assertEquals("Hello world!", (events[3] as ChatEvent.ChatDone).fullContent)
+        val usage = (events[3] as ChatEvent.ChatDone).tokenUsage
+        assertNotNull(usage)
+        assertEquals(5, usage!!.promptTokens)
+        assertEquals(3, usage.completionTokens)
+    }
+
+    @Test
+    fun `streamChat handles data DONE sentinel after finish`() = runTest {
+        every { authManager.getToken(any()) } returns "sk-test"
+        val lines = """
+            data: {"id":"1","object":"chat.completion.chunk","created":1,"model":"d","choices":[{"index":0,"delta":{"content":"ok"},"finish_reason":"stop"}]}
+            data: [DONE]
+        """.trimIndent() + "\n"
+        mockStreamingClient(mockStreamResponse(lines))
+
+        val events = adapter.streamChat(testRequest()).toList()
+
+        assertEquals(2, events.size)
+        assertTrue(events[0] is ChatEvent.ChatDelta)
+        assertTrue(events[1] is ChatEvent.ChatDone)
+        assertEquals("ok", (events[1] as ChatEvent.ChatDone).fullContent)
+    }
+
+    @Test
+    fun `streamChat skips malformed JSON lines`() = runTest {
+        every { authManager.getToken(any()) } returns "sk-test"
+        val lines = """
+            data: {bad json}
+            data: {"id":"1","object":"chat.completion.chunk","created":1,"model":"d","choices":[{"index":0,"delta":{"content":"ok"},"finish_reason":"stop"}]}
+        """.trimIndent() + "\n"
+        mockStreamingClient(mockStreamResponse(lines))
+
+        val events = adapter.streamChat(testRequest()).toList()
+
+        assertEquals(2, events.size)
+        assertTrue(events[0] is ChatEvent.ChatDelta)
+        assertEquals("ok", (events[0] as ChatEvent.ChatDelta).content)
+    }
+
+    @Test
+    fun `streamChat throws IOException on HTTP error`() = runTest {
+        every { authManager.getToken(any()) } returns "sk-test"
+        val errorResponse: Response = mockk(relaxed = true)
+        every { errorResponse.isSuccessful } returns false
+        every { errorResponse.code } returns 500
+        mockStreamingClient(errorResponse)
+
+        try {
+            adapter.streamChat(testRequest()).toList()
+            fail("expected IOException")
+        } catch (e: IOException) {
+            assertTrue(e.message!!.contains("HTTP 500"))
+        }
+    }
+
+    @Test
+    fun `streamChat throws AuthException when no token configured`() = runTest {
+        every { authManager.getToken(any()) } returns null
+
+        try {
+            adapter.streamChat(testRequest()).toList()
+            fail("expected AuthException")
+        } catch (e: AuthException) {
+            assertEquals("未配置 API Key，请在设置页配置", e.message)
+        }
     }
 }

@@ -5,6 +5,7 @@ import com.nazare.assistant.model.ChatRequest
 import com.nazare.assistant.model.ChatRole
 import com.nazare.assistant.model.ProviderId
 import com.nazare.assistant.network.dto.OpenAiChatRequest
+import com.nazare.assistant.network.dto.OpenAiMessage
 import com.nazare.assistant.network.dto.toChatResult
 import com.nazare.assistant.network.dto.toOpenAiRequest
 import kotlinx.coroutines.test.runTest
@@ -12,27 +13,41 @@ import okhttp3.OkHttpClient
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeTrue
 import org.junit.Before
 import org.junit.Test
 import retrofit2.Retrofit
 import retrofit2.converter.gson.GsonConverterFactory
+import java.io.File
+import java.util.Properties
 
 /**
  * Integration test: calls the real DeepSeek API to verify end-to-end connectivity.
  *
- * Requires a valid API key. Uses the same key as DeepSeekProviderAdapter.
- * SKIP if running offline — this is a network-dependent test.
+ * Requires an API key configured in local.properties as:
+ *   deepseek.api.key=sk-...
+ * Tests are skipped if the key is not configured.
  */
 class DeepSeekApiIntegrationTest {
 
     private lateinit var api: DeepSeekApiService
+    private var apiKey: String? = null
 
     @Before
     fun setup() {
+        // Read API key from local.properties (gitignored — never committed)
+        val props = Properties()
+        val localProps = File("../local.properties")
+        if (localProps.exists()) {
+            props.load(localProps.inputStream())
+            apiKey = props.getProperty("deepseek.api.key")
+        }
+        assumeTrue("DeepSeek API key not configured in local.properties — skipping integration test", !apiKey.isNullOrBlank())
+
         val client = OkHttpClient.Builder()
             .addInterceptor { chain ->
                 val request = chain.request().newBuilder()
-                    .header("Authorization", "Bearer $API_KEY")
+                    .header("Authorization", "Bearer $apiKey")
                     .build()
                 chain.proceed(request)
             }
@@ -52,10 +67,7 @@ class DeepSeekApiIntegrationTest {
         val request = OpenAiChatRequest(
             model = "deepseek-chat",
             messages = listOf(
-                com.nazare.assistant.network.dto.OpenAiMessage(
-                    role = "user",
-                    content = "Say 'hello' in exactly one word."
-                )
+                OpenAiMessage(role = "user", content = "Say 'hello' in exactly one word.")
             ),
             stream = false,
             maxTokens = 16
@@ -63,7 +75,6 @@ class DeepSeekApiIntegrationTest {
 
         val response = api.chatCompletions(request)
 
-        // Verify response structure
         assertNotNull(response.id)
         assertEquals("chat.completion", response.`object`)
         assertTrue(response.created > 0)
@@ -101,10 +112,7 @@ class DeepSeekApiIntegrationTest {
         val request = OpenAiChatRequest(
             model = "deepseek-chat",
             messages = listOf(
-                com.nazare.assistant.network.dto.OpenAiMessage(
-                    role = "user",
-                    content = "Write a 500 word essay on AI."
-                )
+                OpenAiMessage(role = "user", content = "Write a 500 word essay on AI.")
             ),
             stream = false,
             maxTokens = 20
@@ -112,15 +120,10 @@ class DeepSeekApiIntegrationTest {
 
         val response = api.chatCompletions(request)
 
-        // With max_tokens=20, completion should be small
         val usage = response.usage!!
         assertTrue(
             "Expected <= 25 completion tokens with maxTokens=20, got ${usage.completionTokens}",
             usage.completionTokens <= 25
         )
-    }
-
-    companion object {
-        private const val API_KEY = "sk-6e185892f95c408e905da2db70ae7688"
     }
 }

@@ -1,7 +1,9 @@
 package com.nazare.assistant.network
 
+import kotlinx.coroutines.test.currentTime
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Test
 import java.io.IOException
@@ -86,6 +88,27 @@ class RetryPolicyTest {
             fail("expected exception")
         } catch (e: IOException) {
             assertEquals(2, calls)
+        }
+    }
+
+    @Test
+    fun `backoff uses exponential delays between retries`() = runTest {
+        val elapsedDeltas = mutableListOf<Long>()
+        var prevTime = -1L
+
+        try {
+            RetryPolicy.execute(shouldRetry = { true }) {
+                val now = currentTime
+                if (prevTime >= 0L) elapsedDeltas.add(now - prevTime)
+                prevTime = now
+                throw IOException("retry")
+            }
+            fail("expected IOException")
+        } catch (e: IOException) {
+            assertEquals(3, elapsedDeltas.size)
+            assertTrue("delay[0]=${elapsedDeltas[0]}", elapsedDeltas[0] >= 1000)
+            assertTrue("delay[1]=${elapsedDeltas[1]}", elapsedDeltas[1] >= 2000)
+            assertTrue("delay[2]=${elapsedDeltas[2]}", elapsedDeltas[2] >= 4000)
         }
     }
 }

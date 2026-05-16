@@ -7,7 +7,8 @@ import com.nazare.assistant.model.ChatRole
 fun MessageEntity.toChatMessage(): ChatMessage = ChatMessage(
     id = id,
     role = ChatRole.valueOf(role.uppercase()),
-    content = content
+    content = content,
+    timestamp = createdAt
 )
 
 fun ChatMessage.toMessageEntity(

@@ -5,4 +5,5 @@ sealed class ChatIntent {
     data class Regenerate(val messageId: String) : ChatIntent()
     data object Cancel : ChatIntent()
     data object SwitchProvider : ChatIntent()
+    data object NewConversation : ChatIntent()
 }

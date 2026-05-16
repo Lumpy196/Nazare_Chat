@@ -98,9 +98,11 @@ fun AppNavigation() {
                         shape = RoundedCornerShape(0),
                         onClick = {
                             navController.navigate(screen.route) {
-                                popUpTo(navController.graph.findStartDestination().id) { saveState = true }
+                                popUpTo(navController.graph.findStartDestination().id) {
+                                    saveState = true
+                                    inclusive = false
+                                }
                                 launchSingleTop = true
-                                restoreState = true
                             }
                             scope.launch { drawerState.close() }
                         }

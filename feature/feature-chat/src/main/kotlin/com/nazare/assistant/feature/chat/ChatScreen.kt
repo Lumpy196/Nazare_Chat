@@ -2,6 +2,9 @@ package com.nazare.assistant.feature.chat
 
 import android.util.Log
 import android.widget.Toast
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.repeatOnLifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.nazare.assistant.common.AtpLogTags
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
@@ -16,11 +19,13 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -29,6 +34,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Send
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.CircularProgressIndicator
@@ -56,6 +62,9 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.nazare.assistant.model.ChatRole
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 @Composable
 fun ChatScreen(
@@ -76,6 +85,13 @@ fun ChatScreen(
     }
 
     LaunchedEffect(Unit) { Log.d(AtpLogTags.SCREEN, "enter: ChatScreen") }
+
+    val lifecycleOwner = LocalLifecycleOwner.current
+    LaunchedEffect(lifecycleOwner) {
+        lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            viewModel.validateCurrentConversation()
+        }
+    }
 
     LaunchedEffect(Unit) {
         viewModel.sideEffect.collect { effect ->
@@ -176,6 +192,14 @@ fun ChatScreen(
                 .padding(horizontal = 16.dp, vertical = 12.dp),
             verticalAlignment = Alignment.Bottom
         ) {
+            IconButton(
+                onClick = { viewModel.onIntent(ChatIntent.NewConversation) },
+                enabled = !uiState.sending && !uiState.streaming,
+                modifier = Modifier.size(48.dp)
+            ) {
+                Icon(Icons.Default.Add, contentDescription = "新对话")
+            }
+            Spacer(modifier = Modifier.size(4.dp))
             OutlinedTextField(
                 value = inputText,
                 onValueChange = { inputText = it },
@@ -221,13 +245,23 @@ private fun MessageBubble(message: com.nazare.assistant.model.ChatMessage) {
         bottomStart = 12.dp, bottomEnd = 12.dp
     )
     val description = "${stringResource(if (isUser) R.string.chat_role_you else R.string.chat_role_assistant)}: ${message.content}"
-    Box(
+    val timeFormatter = remember { SimpleDateFormat("HH:mm", Locale.getDefault()) }
+    val timeText = remember(message.timestamp) {
+        timeFormatter.format(Date(message.timestamp))
+    }
+    Column(
         modifier = Modifier.fillMaxWidth().semantics { contentDescription = description },
-        contentAlignment = if (isUser) Alignment.CenterEnd else Alignment.CenterStart
+        horizontalAlignment = if (isUser) Alignment.End else Alignment.Start
     ) {
-        Box(modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp).clip(shape).background(containerColor).padding(12.dp)) {
+        Box(modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp).clip(shape).background(containerColor).padding(12.dp)) {
             Text(message.content, color = contentColor, style = MaterialTheme.typography.bodyLarge)
         }
+        Text(
+            text = timeText,
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(horizontal = 20.dp, vertical = 1.dp)
+        )
     }
 }
 

@@ -7,8 +7,6 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.nazare.assistant.common.NetworkMonitor
 import com.nazare.assistant.common.Result
-import com.nazare.assistant.database.dao.ConversationDao
-import com.nazare.assistant.database.dao.MessageDao
 import com.nazare.assistant.model.ChatError
 import com.nazare.assistant.model.ChatEvent
 import com.nazare.assistant.model.ChatMessage
@@ -40,8 +38,6 @@ class ChatViewModel @Inject constructor(
     private val streamMessageUseCase: StreamMessageUseCase,
     private val chatRepository: ChatRepository,
     private val providerRepository: ProviderRepository,
-    private val conversationDao: ConversationDao,
-    private val messageDao: MessageDao,
     private val networkMonitor: NetworkMonitor
 ) : ViewModel() {
 
@@ -67,15 +63,12 @@ class ChatViewModel @Inject constructor(
             viewModelScope.launch { loadConversation(navigationConvId) }
         } else {
             viewModelScope.launch {
-                val recent = conversationDao.getRecent()
-                if (recent != null) {
+                val (conv, messages) = chatRepository.getRecentConversationWithMessages()
+                if (conv != null) {
                     _uiState.value = _uiState.value.copy(
-                        conversationId = recent.id,
-                        conversationTitle = recent.title
-                    )
-                    val messages = messageDao.getByConversationOnce(recent.id)
-                    _uiState.value = _uiState.value.copy(
-                        messages = messages.map { it.toChatMessage() }
+                        conversationId = conv.id,
+                        conversationTitle = conv.title,
+                        messages = messages
                     )
                 }
             }
@@ -88,20 +81,56 @@ class ChatViewModel @Inject constructor(
             is ChatIntent.Regenerate -> regenerate(intent.messageId)
             is ChatIntent.Cancel -> cancel()
             is ChatIntent.SwitchProvider -> switchProvider()
+            is ChatIntent.NewConversation -> newConversation()
         }
+    }
+
+    fun validateCurrentConversation() {
+        viewModelScope.launch {
+            val convId = _uiState.value.conversationId ?: return@launch
+            if (!chatRepository.conversationExists(convId)) {
+                _uiState.value = _uiState.value.copy(
+                    messages = emptyList(),
+                    conversationId = null,
+                    conversationTitle = "",
+                    error = null,
+                    lastTokenUsage = null
+                )
+            }
+        }
+    }
+
+    private fun newConversation() {
+        if (_uiState.value.sending || _uiState.value.streaming) return
+        _uiState.value = _uiState.value.copy(
+            messages = emptyList(),
+            conversationId = null,
+            conversationTitle = "",
+            error = null,
+            lastTokenUsage = null,
+            regeneratingMessageId = null,
+            lastFailedMessageId = null
+        )
     }
 
     fun loadConversation(conversationId: String) {
         viewModelScope.launch {
-            val conversation = conversationDao.getById(conversationId) ?: return@launch
+            val conversation = chatRepository.getConversation(conversationId)
+            if (conversation == null) {
+                _uiState.value = _uiState.value.copy(
+                    messages = emptyList(),
+                    conversationId = null,
+                    conversationTitle = "",
+                    error = null
+                )
+                return@launch
+            }
             _uiState.value = _uiState.value.copy(
                 conversationId = conversation.id,
                 conversationTitle = conversation.title
             )
-            val messages = messageDao.getByConversationOnce(conversationId)
-            _uiState.value = _uiState.value.copy(
-                messages = messages.map { it.toChatMessage() }
-            )
+            val messages = chatRepository.loadMessages(conversationId)
+            _uiState.value = _uiState.value.copy(messages = messages)
         }
     }
 
@@ -291,19 +320,18 @@ class ChatViewModel @Inject constructor(
 
     private suspend fun ensureConversation(): String {
         var convId = _uiState.value.conversationId
+        if (convId != null && !chatRepository.conversationExists(convId)) {
+            _uiState.value = _uiState.value.copy(
+                conversationId = null, conversationTitle = "", messages = emptyList()
+            )
+            convId = null
+        }
         if (convId == null) {
             val providerId = providerRepository.getCurrentProvider()
-            val conv = com.nazare.assistant.database.entity.ConversationEntity(
-                id = java.util.UUID.randomUUID().toString(),
-                title = ChatConstants.DEFAULT_CONVERSATION_TITLE,
-                updatedAt = System.currentTimeMillis(),
-                providerId = providerId.name
-            )
-            conversationDao.insert(conv)
+            val conv = chatRepository.createConversation(providerId)
             convId = conv.id
             _uiState.value = _uiState.value.copy(
-                conversationId = convId,
-                conversationTitle = conv.title
+                conversationId = convId, conversationTitle = conv.title
             )
         }
         return convId
