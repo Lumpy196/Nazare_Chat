@@ -354,7 +354,7 @@ class ChatViewModelTest {
     // ── SwitchProvider ──
 
     @Test
-    fun `SwitchProvider toggles from DEEPSEEK to COPILOT`() = runTest(testDispatcher) {
+    fun `SwitchProvider toggles from DEEPSEEK to ZHIPU`() = runTest(testDispatcher) {
         every { providerRepository.getCurrentProvider() } returns ProviderId.DEEPSEEK
         val vm = ChatViewModel(
             savedStateHandle, sendMessageUseCase, streamMessageUseCase, chatRepository,
@@ -364,8 +364,8 @@ class ChatViewModelTest {
         vm.onIntent(ChatIntent.SwitchProvider)
         advanceUntilIdle()
 
-        assertEquals(ProviderId.COPILOT, vm.uiState.value.activeProvider)
-        coVerify { providerRepository.switchProvider(ProviderId.COPILOT) }
+        assertEquals(ProviderId.ZHIPU, vm.uiState.value.activeProvider)
+        coVerify { providerRepository.switchProvider(ProviderId.ZHIPU) }
     }
 
     @Test

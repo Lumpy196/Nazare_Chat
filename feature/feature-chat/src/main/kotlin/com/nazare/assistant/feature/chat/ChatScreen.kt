@@ -5,7 +5,7 @@ import android.widget.Toast
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
-import com.nazare.assistant.common.AtpLogTags
+import com.nazare.assistant.common.LogTags
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.slideInVertically
@@ -84,7 +84,7 @@ fun ChatScreen(
         }
     }
 
-    LaunchedEffect(Unit) { Log.d(AtpLogTags.SCREEN, "enter: ChatScreen") }
+    LaunchedEffect(Unit) { Log.d(LogTags.SCREEN, "enter: ChatScreen") }
 
     val lifecycleOwner = LocalLifecycleOwner.current
     LaunchedEffect(lifecycleOwner) {

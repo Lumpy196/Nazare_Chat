@@ -11,15 +11,15 @@ object ProviderMessages {
         "[Copilot adapter not yet implemented — switch to DeepSeek in Settings]"
     const val PROVIDER_NOT_REGISTERED = "No ChatProvider registered for %s"
 
-    // ATP log templates
-    const val ATP_NON_STREAM_SUCCESS =
+    // Network log templates
+    const val LOG_NON_STREAM_SUCCESS =
         "apiResponse: endpoint=%s/chat, status=success, bodyLength=%d"
-    const val ATP_NON_STREAM_ERROR =
+    const val LOG_NON_STREAM_ERROR =
         "apiResponse: endpoint=%s/chat, status=error, error=%s"
-    const val ATP_STREAM_SUCCESS =
+    const val LOG_STREAM_SUCCESS =
         "apiResponse: endpoint=DeepSeek/v1/chat/completions (stream), " +
         "status=success, bodyLength=%d, ttft=%dms, chunks=%d, elapsed=%dms"
-    const val ATP_STREAM_ERROR =
+    const val LOG_STREAM_ERROR =
         "apiResponse: endpoint=DeepSeek/v1/chat/completions (stream), " +
         "status=error, cause=io_interrupted, " +
         "ttft=%dms, chunks=%d, partialLength=%d, elapsed=%dms"

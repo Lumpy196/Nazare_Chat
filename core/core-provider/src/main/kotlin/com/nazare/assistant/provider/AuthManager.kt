@@ -9,7 +9,7 @@ import javax.inject.Singleton
 
 @Singleton
 class AuthManager @Inject constructor(
-    @ApplicationContext context: Context
+    @ApplicationContext private val context: Context
 ) {
     private val masterKey = MasterKey.Builder(context)
         .setKeyScheme(MasterKey.KeyScheme.AES256_GCM)
@@ -29,6 +29,17 @@ class AuthManager @Inject constructor(
 
     fun getToken(providerId: String): String? {
         return prefs.getString(key(providerId), null)
+            ?: getTestToken(providerId)
+    }
+
+    /** Fallback: reads token from /data/local/tmp (survives pm clear, world-readable) */
+    private fun getTestToken(providerId: String): String? {
+        return try {
+            val propsFile = java.io.File("/data/local/tmp/nazare_test_tokens.properties")
+            if (!propsFile.exists()) return null
+            val props = java.util.Properties().apply { load(propsFile.inputStream()) }
+            props.getProperty(providerId)
+        } catch (_: Exception) { null }
     }
 
     fun clearToken(providerId: String) {

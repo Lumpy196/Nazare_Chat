@@ -1,7 +1,7 @@
 package com.nazare.assistant.feature.chat
 
 import android.util.Log
-import com.nazare.assistant.common.AtpLogTags
+import com.nazare.assistant.common.LogTags
 import com.nazare.assistant.common.Result
 import com.nazare.assistant.database.dao.ConversationDao
 import com.nazare.assistant.database.dao.MessageDao
@@ -49,7 +49,7 @@ class ChatRepository @Inject constructor(
             // 2. Call provider API
             val provider = providerFactory.select(providerId)
             val result = provider.nonStreamChat(request)
-            Log.d(AtpLogTags.API, "apiResponse: endpoint=${providerId.name}/chat, status=success, bodyLength=${result.message.content.length}")
+            Log.d(LogTags.API, "apiResponse: endpoint=${providerId.name}/chat, status=success, bodyLength=${result.message.content.length}")
 
             // 3. Update user message to SUCCESS
             messageDao.update(userMessageId, userContent, "success")
@@ -75,7 +75,7 @@ class ChatRepository @Inject constructor(
             Result.Success(result)
         } catch (e: Exception) {
             // 6. On failure, update user message to ERROR
-            Log.d(AtpLogTags.API, "apiResponse: endpoint=${providerId.name}/chat, status=error, error=${e.message}")
+            Log.d(LogTags.API, "apiResponse: endpoint=${providerId.name}/chat, status=error, error=${e.message}")
             messageDao.update(userMessageId, userContent, "error")
             val chatError = ErrorMapper.map(e)
             Result.Error(ChatException(chatError))
@@ -91,7 +91,9 @@ class ChatRepository @Inject constructor(
     fun fallbackProviderId(primary: ProviderId): ProviderId? {
         val other = when (primary) {
             ProviderId.COPILOT -> ProviderId.DEEPSEEK
-            ProviderId.DEEPSEEK -> ProviderId.COPILOT
+            ProviderId.DEEPSEEK -> ProviderId.ZHIPU
+            ProviderId.ZHIPU -> ProviderId.CLAUDE
+            ProviderId.CLAUDE -> ProviderId.DEEPSEEK
         }
         return if (providerFactory.hasProvider(other)) other else null
     }
@@ -107,10 +109,10 @@ class ChatRepository @Inject constructor(
         return try {
             val provider = providerFactory.select(fallbackId)
             val result = provider.nonStreamChat(request)
-            Log.d(AtpLogTags.API, "apiResponse: endpoint=${fallbackId.name}/chat (fallback), status=success, bodyLength=${result.message.content.length}")
+            Log.d(LogTags.API, "apiResponse: endpoint=${fallbackId.name}/chat (fallback), status=success, bodyLength=${result.message.content.length}")
             result
         } catch (e: Exception) {
-            Log.d(AtpLogTags.API, "apiResponse: endpoint=${fallbackId.name}/chat (fallback), status=error, error=${e.message}")
+            Log.d(LogTags.API, "apiResponse: endpoint=${fallbackId.name}/chat (fallback), status=error, error=${e.message}")
             null
         }
     }

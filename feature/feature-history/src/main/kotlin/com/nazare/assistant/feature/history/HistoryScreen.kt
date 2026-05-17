@@ -5,7 +5,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.material3.SwipeToDismissBox
 import androidx.compose.material3.SwipeToDismissBoxValue
 import androidx.compose.material3.rememberSwipeToDismissBoxState
-import com.nazare.assistant.common.AtpLogTags
+import com.nazare.assistant.common.LogTags
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.ui.semantics.Role
@@ -59,7 +59,7 @@ fun HistoryScreen(
     var conversationToDelete by remember { mutableStateOf<String?>(null) }
 
     LaunchedEffect(Unit) {
-        Log.d(AtpLogTags.SCREEN, "enter: HistoryScreen")
+        Log.d(LogTags.SCREEN, "enter: HistoryScreen")
     }
 
     conversationToDelete?.let { id ->

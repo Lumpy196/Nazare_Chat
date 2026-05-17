@@ -13,6 +13,16 @@ object NetworkConstants {
     const val DEEPSEEK_API_PATH = "DeepSeek/v1/chat/completions"
     const val DEEPSEEK_STREAM_URL = "https://api.deepseek.com/v1/chat/completions"
 
+    // ZhiPu endpoints (OpenAI-compatible)
+    const val ZHIPU_BASE_URL = "https://open.bigmodel.cn/api/paas/v4/"
+    const val ZHIPU_API_PATH = "ZhiPu/v4/chat/completions"
+    const val ZHIPU_STREAM_URL = "https://open.bigmodel.cn/api/paas/v4/chat/completions"
+
+    // Anthropic Claude endpoints (non-OpenAI protocol)
+    const val ANTHROPIC_BASE_URL = "https://api.anthropic.com/"
+    const val ANTHROPIC_API_PATH = "Claude/v1/messages"
+    const val ANTHROPIC_STREAM_URL = "https://api.anthropic.com/v1/messages"
+
     // SSE protocol
     const val SSE_DATA_PREFIX = "data: "
     const val SSE_DONE_SENTINEL = "[DONE]"

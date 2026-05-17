@@ -2,7 +2,7 @@ package com.nazare.assistant.network
 
 import android.util.Log
 import com.google.gson.Gson
-import com.nazare.assistant.common.AtpLogTags
+import com.nazare.assistant.common.LogTags
 import com.google.gson.JsonSyntaxException
 import com.nazare.assistant.model.ChatError
 import com.nazare.assistant.model.ChatEvent
@@ -17,10 +17,10 @@ import com.nazare.assistant.network.NetworkConstants.RETRYABLE_HTTP_CODES
 import com.nazare.assistant.network.NetworkConstants.SSE_DATA_PREFIX
 import com.nazare.assistant.network.NetworkConstants.SSE_DONE_SENTINEL
 import com.nazare.assistant.network.ProviderMessages.AUTH_TOKEN_MISSING
-import com.nazare.assistant.network.ProviderMessages.ATP_NON_STREAM_ERROR
-import com.nazare.assistant.network.ProviderMessages.ATP_NON_STREAM_SUCCESS
-import com.nazare.assistant.network.ProviderMessages.ATP_STREAM_ERROR
-import com.nazare.assistant.network.ProviderMessages.ATP_STREAM_SUCCESS
+import com.nazare.assistant.network.ProviderMessages.LOG_NON_STREAM_ERROR
+import com.nazare.assistant.network.ProviderMessages.LOG_NON_STREAM_SUCCESS
+import com.nazare.assistant.network.ProviderMessages.LOG_STREAM_ERROR
+import com.nazare.assistant.network.ProviderMessages.LOG_STREAM_SUCCESS
 import com.nazare.assistant.network.ProviderMessages.EMPTY_RESPONSE_BODY
 import com.nazare.assistant.network.ProviderMessages.SSE_PARSE_ERROR
 import com.nazare.assistant.network.ProviderMessages.STREAMING_HTTP_FAILED
@@ -71,11 +71,11 @@ class DeepSeekProviderAdapter @Inject constructor(
                 val response = api.chatCompletions(request.toOpenAiRequest())
                 response.toChatResult()
             }
-            Log.d(AtpLogTags.API, ATP_NON_STREAM_SUCCESS.format(
+            Log.d(LogTags.API, LOG_NON_STREAM_SUCCESS.format(
                 DEEPSEEK_API_PATH, result.message.content.length))
             result
         } catch (e: Exception) {
-            Log.d(AtpLogTags.API, ATP_NON_STREAM_ERROR.format(
+            Log.d(LogTags.API, LOG_NON_STREAM_ERROR.format(
                 DEEPSEEK_API_PATH, e.message))
             throw e
         }
@@ -100,8 +100,12 @@ class DeepSeekProviderAdapter @Inject constructor(
 
         val response = streamingClient.newCall(httpRequest).execute()
         if (!response.isSuccessful) {
+            val code = response.code
             response.close()
-            throw IOException(STREAMING_HTTP_FAILED.format(response.code))
+            throw when (code) {
+                401, 403 -> AuthException("认证失败 (HTTP $code)")
+                else -> IOException(STREAMING_HTTP_FAILED.format(code))
+            }
         }
 
         val body = response.body ?: run {
@@ -123,7 +127,7 @@ class DeepSeekProviderAdapter @Inject constructor(
                 val chunk = try {
                     gson.fromJson(jsonStr, OpenAiStreamChunk::class.java)
                 } catch (e: JsonSyntaxException) {
-                    Log.w(AtpLogTags.API, SSE_PARSE_ERROR.format(e.message))
+                    Log.w(LogTags.API, SSE_PARSE_ERROR.format(e.message))
                     continue
                 }
 
@@ -148,7 +152,7 @@ class DeepSeekProviderAdapter @Inject constructor(
                     }
                     val elapsed = System.currentTimeMillis() - startTime
                     val ttft = if (firstTokenTime > 0) firstTokenTime - startTime else elapsed
-                    Log.d(AtpLogTags.API, ATP_STREAM_SUCCESS.format(
+                    Log.d(LogTags.API, LOG_STREAM_SUCCESS.format(
                         fullContent.length, ttft, chunkCount, elapsed))
                     emit(ChatEvent.ChatDone(
                         fullContent = fullContent.toString(),
@@ -160,7 +164,7 @@ class DeepSeekProviderAdapter @Inject constructor(
         } catch (e: IOException) {
             val elapsed = System.currentTimeMillis() - startTime
             val ttft = if (firstTokenTime > 0) firstTokenTime - startTime else -1L
-            Log.d(AtpLogTags.API, ATP_STREAM_ERROR.format(
+            Log.d(LogTags.API, LOG_STREAM_ERROR.format(
                 ttft, chunkCount, fullContent.length, elapsed))
             if (fullContent.isNotEmpty()) {
                 emit(ChatEvent.ChatDone(fullContent = fullContent.toString(), tokenUsage = null))

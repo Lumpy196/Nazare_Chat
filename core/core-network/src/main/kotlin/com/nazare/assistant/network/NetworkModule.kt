@@ -3,7 +3,9 @@ package com.nazare.assistant.network
 import com.google.gson.Gson
 import com.nazare.assistant.model.ProviderId
 import com.nazare.assistant.network.NetworkConstants.CONNECT_TIMEOUT_SECONDS
+import com.nazare.assistant.network.NetworkConstants.ANTHROPIC_BASE_URL
 import com.nazare.assistant.network.NetworkConstants.DEEPSEEK_BASE_URL
+import com.nazare.assistant.network.NetworkConstants.ZHIPU_BASE_URL
 import com.nazare.assistant.network.NetworkConstants.READ_TIMEOUT_SECONDS
 import com.nazare.assistant.network.NetworkConstants.STREAMING_READ_TIMEOUT_SECONDS
 import dagger.Module
@@ -71,7 +73,39 @@ object NetworkModule {
     fun bindCopilotProvider(adapter: CopilotProviderAdapter): ChatProvider = adapter
 
     @Provides
+    @Singleton
+    fun provideZhipuApiService(okHttpClient: OkHttpClient): ZhipuApiService {
+        return Retrofit.Builder()
+            .baseUrl(ZHIPU_BASE_URL)
+            .client(okHttpClient)
+            .addConverterFactory(GsonConverterFactory.create())
+            .build()
+            .create(ZhipuApiService::class.java)
+    }
+
+    @Provides
     @IntoMap
     @ProviderKey(ProviderId.DEEPSEEK)
     fun bindDeepSeekProvider(adapter: DeepSeekProviderAdapter): ChatProvider = adapter
+
+    @Provides
+    @IntoMap
+    @ProviderKey(ProviderId.ZHIPU)
+    fun bindZhipuProvider(adapter: ZhipuProviderAdapter): ChatProvider = adapter
+
+    @Provides
+    @Singleton
+    fun provideAnthropicApiService(okHttpClient: OkHttpClient): AnthropicApiService {
+        return Retrofit.Builder()
+            .baseUrl(ANTHROPIC_BASE_URL)
+            .client(okHttpClient)
+            .addConverterFactory(GsonConverterFactory.create())
+            .build()
+            .create(AnthropicApiService::class.java)
+    }
+
+    @Provides
+    @IntoMap
+    @ProviderKey(ProviderId.CLAUDE)
+    fun bindAnthropicProvider(adapter: AnthropicProviderAdapter): ChatProvider = adapter
 }

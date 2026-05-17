@@ -55,15 +55,34 @@ build-logic/                    # Gradle convention plugins (android-library, -a
 
 ## Sprint Status
 
-Currently Week 2 complete, entering Week 3 (SSE streaming):
-- SecondaryProviderAdapter: DeepSeek API non-streaming chain fully working
-- CopilotProviderAdapter: stub (`nonStreamChat()` throws `NotImplementedError`)
-- Chat UI: sending / success / error / retrying (weak-network auto-retry)
-- ChatViewModel: full MVI with NetworkMonitor auto-retry, Regenerate, Cancel, SwitchProvider
-- Room database: 5 entity tables + DAOs, persistence verified across restarts
-- AuthManager: EncryptedSharedPreferences (Android Keystore + AES-256-GCM)
-- SettingsScreen: provider switching + token config with save confirmation + status indicator
-- App navigation: ModalNavigationDrawer sidebar (Chat / History / Settings)
+Week 3 complete. All planned features delivered:
+- SSE streaming: DeepSeek full streaming chain with typing indicator, stop button, token usage display
+- Provider auto-fallback: network/server errors trigger automatic provider switching
+- Conversation management: new conversation, swipe-to-delete with confirmation dialog
+- Message timestamps: HH:mm display on each message bubble
+- AI provider config: model/temperature/maxTokens configurable per provider in Settings
+- Model dropdown selector: ExposedDropdownMenuBox populated from ProviderId.availableModels
+- Unit tests: ~77 tests covering streaming, error mapping, retry policy, provider factory, use cases
+
+## Testing
+
+### Unit Tests
+```bash
+./gradlew test                   # run all unit tests
+```
+
+### ADB On-Device Testing
+- MCP server: `android-adb` (npx android-debug-bridge-mcp) — tap, text, screenshot, UI dump
+- Test artifacts archived under `A:\Project\nazare_test_screenshots`
+- Screen recording via scrcpy: `scrcpy -dNr <output.mp4> --time-limit <seconds>`
+
+```bash
+# Logcat streaming verification
+adb logcat -s NAZARE_API:V NAZARE_RENDER:V -d
+
+# Automated test token injection (survives pm clear)
+adb shell "echo 'DEEPSEEK=sk-xxx' > /data/local/tmp/nazare_test_tokens.properties"
+```
 
 ## Key Conventions
 
@@ -71,5 +90,4 @@ Currently Week 2 complete, entering Week 3 (SSE streaming):
 - Exponential backoff via `RetryPolicy`: 1s, 2s, 4s, max 3 retries; AuthFailed and ProtocolError do not auto-retry
 - `requestId` propagated through all layers via `RequestId` coroutine context element
 - `Result<T>` (Success/Error/Loading) is the return type for async operations
-- ADB on-device test artifacts (screenshots, UI dumps, logs, screen recordings, etc.) are archived under `A:\Project\nazare_test_screenshots`, organized as `<date>_<sprint>_<scenario>` subdirectories, e.g. `2026-05-11_w2d5_network-retry/`
-- Screen recording via scrcpy (MediaProjection API, works on ColorOS where `screenrecord` is unavailable): `scrcpy -dNr <output.mp4> --time-limit <seconds>` (use `-d` for USB device, `-N` no-display, `-r` record)
+- API keys in `local.properties` (gitignored) — never in source code

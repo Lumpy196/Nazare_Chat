@@ -4,7 +4,7 @@ import android.util.Log
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import com.nazare.assistant.common.AtpLogTags
+import com.nazare.assistant.common.LogTags
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -61,7 +61,7 @@ fun SettingsScreen(
     }
 
     LaunchedEffect(Unit) {
-        Log.d(AtpLogTags.SCREEN, "enter: SettingsScreen")
+        Log.d(LogTags.SCREEN, "enter: SettingsScreen")
     }
 
     Scaffold { paddingValues ->
@@ -69,9 +69,9 @@ fun SettingsScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(paddingValues)
-                .padding(16.dp)
-                .verticalScroll(rememberScrollState())
                 .imePadding()
+                .verticalScroll(rememberScrollState())
+                .padding(16.dp)
         ) {
             Text(
                 text = stringResource(R.string.settings_provider_label),

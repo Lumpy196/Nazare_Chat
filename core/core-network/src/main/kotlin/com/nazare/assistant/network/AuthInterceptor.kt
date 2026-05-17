@@ -23,9 +23,14 @@ class AuthInterceptor @Inject constructor() : Interceptor {
     override fun intercept(chain: Interceptor.Chain): Response {
         val request = chain.request()
         val authenticatedRequest = token?.let {
-            request.newBuilder()
-                .header(HEADER_AUTHORIZATION, AUTH_BEARER_PREFIX.format(it))
-                .build()
+            val builder = request.newBuilder()
+            when {
+                request.url.host.contains("anthropic") ->
+                    builder.header("x-api-key", it)
+                else ->
+                    builder.header(HEADER_AUTHORIZATION, AUTH_BEARER_PREFIX.format(it))
+            }
+            builder.build()
         } ?: request
         return chain.proceed(authenticatedRequest)
     }

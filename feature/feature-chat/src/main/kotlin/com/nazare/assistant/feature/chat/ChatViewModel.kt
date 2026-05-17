@@ -2,7 +2,7 @@ package com.nazare.assistant.feature.chat
 
 import android.util.Log
 import androidx.lifecycle.SavedStateHandle
-import com.nazare.assistant.common.AtpLogTags
+import com.nazare.assistant.common.LogTags
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.nazare.assistant.common.NetworkMonitor
@@ -147,7 +147,7 @@ class ChatViewModel @Inject constructor(
     private fun nonStreamMessageInternal(content: String) {
         sendJob = viewModelScope.launch {
             _uiState.value = _uiState.value.copy(sending = true, error = null)
-            Log.d(AtpLogTags.RENDER, "renderState: screen=Chat, sending=true, error=null")
+            Log.d(LogTags.RENDER, "renderState: screen=Chat, sending=true, error=null")
 
             val userMsg = ChatMessage(role = ChatRole.USER, content = content)
 
@@ -175,7 +175,7 @@ class ChatViewModel @Inject constructor(
                         lastFailedMessageId = null,
                         lastTokenUsage = result.data.tokenUsage
                     )
-                    Log.d(AtpLogTags.RENDER, "renderState: screen=Chat, sending=false, result=success")
+                    Log.d(LogTags.RENDER, "renderState: screen=Chat, sending=false, result=success")
                 }
                 is Result.Error -> {
                     val chatError = when (val t = result.throwable) {
@@ -187,7 +187,7 @@ class ChatViewModel @Inject constructor(
                         error = chatError,
                         lastFailedMessageId = if (chatError is ChatError) userMsg.id else null
                     )
-                    Log.d(AtpLogTags.RENDER, "renderState: screen=Chat, sending=false, error=${chatError.name}")
+                    Log.d(LogTags.RENDER, "renderState: screen=Chat, sending=false, error=${chatError.name}")
                     errorHandler.handle(chatError, _uiState.value.activeProvider.name, content)
                 }
                 is Result.Loading -> { /* no-op */ }
@@ -203,7 +203,7 @@ class ChatViewModel @Inject constructor(
                 error = null,
                 lastFailedMessageId = null
             )
-            Log.d(AtpLogTags.RENDER, "renderState: screen=Chat, sending=true, streaming=true")
+            Log.d(LogTags.RENDER, "renderState: screen=Chat, sending=true, streaming=true")
 
             val userMsg = ChatMessage(role = ChatRole.USER, content = content)
             val conversationId = ensureConversation()
@@ -256,7 +256,7 @@ class ChatViewModel @Inject constructor(
                                 lastTokenUsage = event.tokenUsage
                             )
                             chatRepository.persistAssistantMessage(assistantId, conversationId, event.fullContent)
-                            Log.d(AtpLogTags.RENDER, "renderState: screen=Chat, streaming=false, result=success")
+                            Log.d(LogTags.RENDER, "renderState: screen=Chat, streaming=false, result=success")
                         }
                     }
                 }
@@ -301,18 +301,19 @@ class ChatViewModel @Inject constructor(
                                     fallbackId.name
                                 )
                             ))
-                            Log.d(AtpLogTags.RENDER, "renderState: screen=Chat, streaming=false, result=success (fallback to ${fallbackId.name})")
+                            Log.d(LogTags.RENDER, "renderState: screen=Chat, streaming=false, result=success (fallback to ${fallbackId.name})")
                             return@launch
                         }
                     }
                 }
 
+                chatRepository.markUserMessageFailed(userMsg.id, content)
                 _uiState.value = _uiState.value.copy(
                     streaming = false,
                     error = chatError,
                     lastFailedMessageId = userMsg.id
                 )
-                Log.d(AtpLogTags.RENDER, "renderState: screen=Chat, streaming=false, error=${chatError.name}")
+                Log.d(LogTags.RENDER, "renderState: screen=Chat, streaming=false, error=${chatError.name}")
                 errorHandler.handle(chatError, _uiState.value.activeProvider.name, content)
             }
         }
@@ -364,7 +365,7 @@ class ChatViewModel @Inject constructor(
                 .filter { it }
                 .collect {
                     _uiState.value = _uiState.value.copy(retrying = true)
-                    Log.d(AtpLogTags.RENDER, "renderState: screen=Chat, retrying=true")
+                    Log.d(LogTags.RENDER, "renderState: screen=Chat, retrying=true")
                     sendMessage(content)
                     retryObserver?.cancel()
                 }
@@ -383,7 +384,9 @@ class ChatViewModel @Inject constructor(
     private fun switchProvider() {
         val newProvider = when (_uiState.value.activeProvider) {
             ProviderId.COPILOT -> ProviderId.DEEPSEEK
-            ProviderId.DEEPSEEK -> ProviderId.COPILOT
+            ProviderId.DEEPSEEK -> ProviderId.ZHIPU
+            ProviderId.ZHIPU -> ProviderId.CLAUDE
+            ProviderId.CLAUDE -> ProviderId.COPILOT
         }
         providerRepository.switchProvider(newProvider)
         _uiState.value = _uiState.value.copy(activeProvider = newProvider)
