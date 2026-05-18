@@ -4,4 +4,8 @@
     <string name="history_empty_subtitle">开始聊天后，会话将自动保存</string>
     <string name="history_new_conversation">新对话</string>
     <string name="history_open_label">打开会话: %1$s</string>
+    <string name="history_delete_title">删除对话</string>
+    <string name="history_delete_message">删除后将无法恢复该对话及其所有消息，确定要删除吗？</string>
+    <string name="history_delete_confirm">删除</string>
+    <string name="history_delete_cancel">取消</string>
 </resources>

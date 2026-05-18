@@ -89,7 +89,7 @@ class AnthropicProviderAdapter @Inject constructor(
                 api.messages(anthropicRequest)
             }
             val firstText = result.content.firstOrNull { it.type == "text" }?.text ?: ""
-            Log.d(LogTags.API, LOG_NON_STREAM_SUCCESS.format(ANTHROPIC_API_PATH, firstText.length))
+            Log.d(LogTags.API, LOG_NON_STREAM_SUCCESS.format(request.requestId, ANTHROPIC_API_PATH, firstText.length))
             ChatResult(
                 message = ChatMessage(role = ChatRole.ASSISTANT, content = firstText),
                 tokenUsage = result.usage?.let {
@@ -97,7 +97,7 @@ class AnthropicProviderAdapter @Inject constructor(
                 }
             )
         } catch (e: Exception) {
-            Log.d(LogTags.API, LOG_NON_STREAM_ERROR.format(ANTHROPIC_API_PATH, e.message))
+            Log.d(LogTags.API, LOG_NON_STREAM_ERROR.format(request.requestId, ANTHROPIC_API_PATH, e.message))
             throw e
         }
     }
@@ -186,7 +186,7 @@ class AnthropicProviderAdapter @Inject constructor(
                     "message_stop" -> {
                         val elapsed = System.currentTimeMillis() - startTime
                         val ttft = if (firstTokenTime > 0) firstTokenTime - startTime else elapsed
-                        Log.d(LogTags.API, LOG_STREAM_SUCCESS.format(fullContent.length, ttft, chunkCount, elapsed))
+                        Log.d(LogTags.API, LOG_STREAM_SUCCESS.format(request.requestId, fullContent.length, ttft, chunkCount, elapsed))
                         emit(ChatEvent.ChatDone(
                             fullContent = fullContent.toString(),
                             tokenUsage = if (outputTokens > 0) TokenUsage(
@@ -201,7 +201,7 @@ class AnthropicProviderAdapter @Inject constructor(
         } catch (e: IOException) {
             val elapsed = System.currentTimeMillis() - startTime
             val ttft = if (firstTokenTime > 0) firstTokenTime - startTime else -1L
-            Log.d(LogTags.API, LOG_STREAM_ERROR.format(ttft, chunkCount, fullContent.length, elapsed))
+            Log.d(LogTags.API, LOG_STREAM_ERROR.format(request.requestId, ttft, chunkCount, fullContent.length, elapsed))
             if (fullContent.isNotEmpty()) {
                 emit(ChatEvent.ChatDone(fullContent = fullContent.toString(), tokenUsage = null))
             }

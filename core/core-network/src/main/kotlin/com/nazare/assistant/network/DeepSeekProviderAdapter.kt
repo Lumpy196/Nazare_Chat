@@ -72,11 +72,11 @@ class DeepSeekProviderAdapter @Inject constructor(
                 response.toChatResult()
             }
             Log.d(LogTags.API, LOG_NON_STREAM_SUCCESS.format(
-                DEEPSEEK_API_PATH, result.message.content.length))
+                request.requestId, DEEPSEEK_API_PATH, result.message.content.length))
             result
         } catch (e: Exception) {
             Log.d(LogTags.API, LOG_NON_STREAM_ERROR.format(
-                DEEPSEEK_API_PATH, e.message))
+                request.requestId, DEEPSEEK_API_PATH, e.message))
             throw e
         }
     }
@@ -153,7 +153,7 @@ class DeepSeekProviderAdapter @Inject constructor(
                     val elapsed = System.currentTimeMillis() - startTime
                     val ttft = if (firstTokenTime > 0) firstTokenTime - startTime else elapsed
                     Log.d(LogTags.API, LOG_STREAM_SUCCESS.format(
-                        fullContent.length, ttft, chunkCount, elapsed))
+                        request.requestId, fullContent.length, ttft, chunkCount, elapsed))
                     emit(ChatEvent.ChatDone(
                         fullContent = fullContent.toString(),
                         tokenUsage = tokenUsage
@@ -165,7 +165,7 @@ class DeepSeekProviderAdapter @Inject constructor(
             val elapsed = System.currentTimeMillis() - startTime
             val ttft = if (firstTokenTime > 0) firstTokenTime - startTime else -1L
             Log.d(LogTags.API, LOG_STREAM_ERROR.format(
-                ttft, chunkCount, fullContent.length, elapsed))
+                request.requestId, ttft, chunkCount, fullContent.length, elapsed))
             if (fullContent.isNotEmpty()) {
                 emit(ChatEvent.ChatDone(fullContent = fullContent.toString(), tokenUsage = null))
             }

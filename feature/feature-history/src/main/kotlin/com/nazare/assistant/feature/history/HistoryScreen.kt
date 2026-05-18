@@ -8,6 +8,7 @@ import androidx.compose.material3.rememberSwipeToDismissBoxState
 import com.nazare.assistant.common.LogTags
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -18,6 +19,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -65,31 +67,30 @@ fun HistoryScreen(
     conversationToDelete?.let { id ->
         AlertDialog(
             onDismissRequest = { conversationToDelete = null },
-            title = { Text("删除对话") },
-            text = { Text("删除后将无法恢复该对话及其所有消息，确定要删除吗？") },
+            title = { Text(stringResource(R.string.history_delete_title)) },
+            text = { Text(stringResource(R.string.history_delete_message)) },
             confirmButton = {
                 TextButton(onClick = {
                     viewModel.deleteConversation(id)
                     conversationToDelete = null
                 }) {
-                    Text("删除", color = MaterialTheme.colorScheme.error)
+                    Text(stringResource(R.string.history_delete_confirm), color = MaterialTheme.colorScheme.error)
                 }
             },
             dismissButton = {
                 TextButton(onClick = { conversationToDelete = null }) {
-                    Text("取消")
+                    Text(stringResource(R.string.history_delete_cancel))
                 }
             }
         )
     }
 
-    Scaffold { paddingValues ->
-        if (conversations.isEmpty()) {
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(paddingValues)
-                    .padding(32.dp),
+    if (conversations.isEmpty()) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .navigationBarsPadding()
+                .padding(32.dp),
                 horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center
             ) {
@@ -105,11 +106,9 @@ fun HistoryScreen(
                     modifier = Modifier.padding(top = 4.dp)
                 )
             }
-        } else {
-            LazyColumn(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(paddingValues)
+    } else {
+        LazyColumn(
+            modifier = Modifier.fillMaxSize().navigationBarsPadding()
             ) {
                 items(conversations, key = { it.id }) { conversation ->
                     val dismissState = rememberSwipeToDismissBoxState(
@@ -122,15 +121,7 @@ fun HistoryScreen(
                     )
                     SwipeToDismissBox(
                         state = dismissState,
-                        backgroundContent = {
-                            Box(
-                                modifier = Modifier.fillMaxSize()
-                                    .padding(horizontal = 20.dp),
-                                contentAlignment = Alignment.CenterEnd
-                            ) {
-                                Icon(Icons.Default.Delete, contentDescription = "删除", tint = Color.White)
-                            }
-                        },
+                        backgroundContent = {},
                         enableDismissFromStartToEnd = false,
                         enableDismissFromEndToStart = true
                     ) {
@@ -143,7 +134,6 @@ fun HistoryScreen(
                 }
             }
         }
-    }
 }
 
 @Composable

@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -64,21 +65,20 @@ fun SettingsScreen(
         Log.d(LogTags.SCREEN, "enter: SettingsScreen")
     }
 
-    Scaffold { paddingValues ->
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(paddingValues)
-                .imePadding()
-                .verticalScroll(rememberScrollState())
-                .padding(16.dp)
-        ) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .imePadding()
+            .navigationBarsPadding()
+            .verticalScroll(rememberScrollState())
+            .padding(16.dp)
+    ) {
             Text(
                 text = stringResource(R.string.settings_provider_label),
                 style = MaterialTheme.typography.titleMedium
             )
 
-            ProviderId.entries.forEach { provider ->
+            ProviderId.entries.filter { it.visible }.forEach { provider ->
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier
@@ -155,7 +155,7 @@ fun SettingsScreen(
             val temperature by viewModel.temperature.collectAsState()
             val maxTokens by viewModel.maxTokens.collectAsState()
 
-            Text("模型参数", style = MaterialTheme.typography.titleMedium)
+            Text(stringResource(R.string.settings_model_params), style = MaterialTheme.typography.titleMedium)
             Spacer(modifier = Modifier.height(12.dp))
 
             val availableModels = currentProvider.availableModels
@@ -169,7 +169,7 @@ fun SettingsScreen(
                     onValueChange = {},
                     readOnly = true,
                     modifier = Modifier.fillMaxWidth().menuAnchor(),
-                    label = { Text("Model") },
+                    label = { Text(stringResource(R.string.settings_model_label)) },
                     trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = modelDropdownExpanded) },
                     singleLine = true
                 )
@@ -192,7 +192,7 @@ fun SettingsScreen(
 
             Spacer(modifier = Modifier.height(12.dp))
 
-            Text("Temperature: ${"%.1f".format(temperature)}", style = MaterialTheme.typography.bodyMedium)
+            Text(stringResource(R.string.settings_temperature_label, "%.1f".format(temperature)), style = MaterialTheme.typography.bodyMedium)
             Slider(
                 value = temperature.toFloat(),
                 onValueChange = { viewModel.updateTemperature(it.toDouble()) },
@@ -206,15 +206,14 @@ fun SettingsScreen(
                 value = maxTokens.toString(),
                 onValueChange = { it.toIntOrNull()?.let { t -> viewModel.updateMaxTokens(t) } },
                 modifier = Modifier.fillMaxWidth(),
-                label = { Text("Max Tokens") },
+                label = { Text(stringResource(R.string.settings_max_tokens_label)) },
                 singleLine = true
             )
 
             Spacer(modifier = Modifier.height(12.dp))
 
             TextButton(onClick = { viewModel.saveModelConfig() }) {
-                Text("保存模型配置")
+                Text(stringResource(R.string.settings_save_model_config))
             }
-        }
     }
 }

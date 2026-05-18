@@ -126,7 +126,7 @@ fun AppNavigation() {
                     )
                 )
             },
-            contentWindowInsets = WindowInsets.statusBars
+            contentWindowInsets = WindowInsets(0)
         ) { innerPadding ->
             NavHost(
                 navController = navController,

@@ -9,4 +9,9 @@
     <string name="settings_saved">已保存</string>
     <string name="settings_configured">已配置</string>
     <string name="settings_not_configured">未配置</string>
+    <string name="settings_model_params">模型参数</string>
+    <string name="settings_model_label">Model</string>
+    <string name="settings_temperature_label">Temperature: %s</string>
+    <string name="settings_max_tokens_label">Max Tokens</string>
+    <string name="settings_save_model_config">保存模型配置</string>
 </resources>

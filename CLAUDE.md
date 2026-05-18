@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project Overview
 
-An Android (Kotlin) AI chat assistant that calls LLM provider APIs directly from the client — no self-hosted gateway. Copilot API is the first provider target, with a secondary provider slot reserved.
+An Android (Kotlin) AI chat assistant that calls LLM provider APIs directly from the client — no self-hosted gateway. 3 providers: DeepSeek, ZhiPu, Claude.
 
 Read `AI-客户端架构设计.md` for the full architecture design document. Read `docs/design-constraints.md` for UI design constraints (color, typography, spacing, animation, accessibility).
 
@@ -12,7 +12,7 @@ Read `AI-客户端架构设计.md` for the full architecture design document. Re
 
 - **UI**: Jetpack Compose + Material 3
 - **DI**: Hilt (Dagger)
-- **Networking**: Retrofit + OkHttp (SSE for streaming in Sprint B)
+- **Networking**: Retrofit + OkHttp + raw OkHttp SSE streaming
 - **DB**: Room
 - **Async**: Kotlin Coroutines + Flow
 - **Build**: Gradle Kotlin DSL + Version Catalog
@@ -49,7 +49,7 @@ build-logic/                    # Gradle convention plugins (android-library, -a
 ## Architecture
 
 - **Pattern**: MVI — `ChatIntent → ChatViewModel → ChatUiState + ChatSideEffect`
-- **ChatProvider interface**: two implementations — `CopilotProviderAdapter` (stub) and `SecondaryProviderAdapter` (DeepSeek API, full non-streaming)
+- **ChatProvider interface**: 3 implementations — `DeepSeekProviderAdapter`, `ZhipuProviderAdapter`, `AnthropicProviderAdapter` — all with full streaming + non-streaming
 - **DI**: `ProviderFactory` uses Dagger `@IntoMap` with custom `@ProviderKey` annotation to bind adapters
 - **Call chain**: `ChatScreen → ChatViewModel → SendMessageUseCase → ChatRepository → ProviderFactory → ChatProvider`
 

@@ -3,7 +3,8 @@ package com.nazare.assistant.model
 enum class ProviderId(
     val supportsStreaming: Boolean = false,
     val defaultModel: String = "",
-    val availableModels: List<String> = emptyList()
+    val availableModels: List<String> = emptyList(),
+    val visible: Boolean = true
 ) {
     DEEPSEEK(
         supportsStreaming = true,
@@ -21,17 +22,18 @@ enum class ProviderId(
     CLAUDE(
         supportsStreaming = true,
         defaultModel = "claude-sonnet-4-6",
+        visible = false,
         availableModels = listOf(
             "claude-sonnet-4-6", "claude-opus-4-7", "claude-haiku-4-5-20251001",
             "claude-sonnet-4", "claude-opus-4-5"
         )
     );
 
-    /** Returns the next provider in circular order. */
+    /** Returns the next visible provider in circular order. */
     fun next(): ProviderId {
-        val all = entries.toList()
-        val idx = all.indexOf(this)
-        return if (idx < 0 || idx == all.lastIndex) all.first()
-        else all[idx + 1]
+        val candidates = entries.filter { it.visible }
+        val idx = candidates.indexOf(this)
+        return if (idx < 0 || idx == candidates.lastIndex) candidates.first()
+        else candidates[idx + 1]
     }
 }

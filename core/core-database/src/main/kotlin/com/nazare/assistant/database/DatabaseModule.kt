@@ -31,7 +31,7 @@ object DatabaseModule {
             AppDatabase::class.java,
             "nazare_assistant.db"
         )
-            .setJournalMode(RoomDatabase.JournalMode.TRUNCATE)
+            .setJournalMode(RoomDatabase.JournalMode.WRITE_AHEAD_LOGGING)
             .addMigrations(*AppMigrations.all())
             .fallbackToDestructiveMigration()
             .addCallback(object : RoomDatabase.Callback() {

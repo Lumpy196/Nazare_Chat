@@ -225,13 +225,13 @@ class ChatViewModelTest {
     }
 
     @Test
-    fun `SwitchProvider cycles ZHIPU to CLAUDE`() = runTest(testDispatcher) {
+    fun `SwitchProvider cycles ZHIPU to DEEPSEEK (CLAUDE hidden)`() = runTest(testDispatcher) {
         every { providerRepository.getCurrentProvider() } returns ProviderId.ZHIPU
         val vm = buildVm()
         vm.onIntent(ChatIntent.SwitchProvider)
         advanceUntilIdle()
-        assertEquals(ProviderId.CLAUDE, vm.uiState.value.activeProvider)
-        coVerify { providerRepository.switchProvider(ProviderId.CLAUDE) }
+        assertEquals(ProviderId.DEEPSEEK, vm.uiState.value.activeProvider)
+        coVerify { providerRepository.switchProvider(ProviderId.DEEPSEEK) }
     }
 
     // ── Regenerate ──
