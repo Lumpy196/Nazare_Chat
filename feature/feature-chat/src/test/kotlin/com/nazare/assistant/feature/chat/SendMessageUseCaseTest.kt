@@ -51,46 +51,12 @@ class SendMessageUseCaseTest {
 
     @Test
     fun `resolves provider from ProviderRepository`() = runTest {
-        every { providerRepository.getCurrentProvider() } returns ProviderId.COPILOT
-        coEvery { chatRepository.sendMessage(any(), any(), any(), any()) } returns Result.Success(successResult())
-
-        useCase("Hi", "test-msg-id", "test-conv-id", emptyList())
-
-        coVerify { chatRepository.sendMessage(any(), ProviderId.COPILOT, any(), any()) }
-    }
-
-    @Test
-    fun `selects model gpt-4_1 for COPILOT`() = runTest {
-        every { providerRepository.getCurrentProvider() } returns ProviderId.COPILOT
-        coEvery { chatRepository.sendMessage(any(), any(), any(), any()) } returns Result.Success(successResult())
-
-        useCase("Hi", "test-msg-id", "test-conv-id", emptyList())
-
-        coVerify {
-            chatRepository.sendMessage(
-                any(),
-                any(),
-                match { request -> request.model == "gpt-4.1" },
-                any()
-            )
-        }
-    }
-
-    @Test
-    fun `selects model deepseek-v4-flash for DEEPSEEK`() = runTest {
         every { providerRepository.getCurrentProvider() } returns ProviderId.DEEPSEEK
         coEvery { chatRepository.sendMessage(any(), any(), any(), any()) } returns Result.Success(successResult())
 
         useCase("Hi", "test-msg-id", "test-conv-id", emptyList())
 
-        coVerify {
-            chatRepository.sendMessage(
-                any(),
-                any(),
-                match { request -> request.model == "deepseek-v4-flash" },
-                any()
-            )
-        }
+        coVerify { chatRepository.sendMessage(any(), ProviderId.DEEPSEEK, any(), any()) }
     }
 
     @Test

@@ -166,10 +166,10 @@ class ChatRepositoryTest {
     @Test
     fun `streamMessage delegates to provider`() = runTest {
         val event = ChatEvent.ChatDelta("chunk")
-        every { providerFactory.select(ProviderId.COPILOT) } returns provider
+        every { providerFactory.select(ProviderId.DEEPSEEK) } returns provider
         every { provider.streamChat(any()) } returns flowOf(event)
 
-        val flow = repository.streamMessage(ProviderId.COPILOT, testRequest())
+        val flow = repository.streamMessage(ProviderId.DEEPSEEK, testRequest())
 
         val items = mutableListOf<ChatEvent>()
         flow.collect { items.add(it) }
@@ -209,10 +209,10 @@ class ChatRepositoryTest {
 
     @Test
     fun `createConversation inserts and returns conversation entity`() = runTest {
-        val result = repository.createConversation(ProviderId.COPILOT)
+        val result = repository.createConversation(ProviderId.DEEPSEEK)
 
         assertEquals("新对话", result.title)
-        assertEquals("COPILOT", result.providerId)
+        assertEquals("DEEPSEEK", result.providerId)
         coVerify { conversationDao.insert(any()) }
     }
 
@@ -236,7 +236,7 @@ class ChatRepositoryTest {
 
     @Test
     fun `getConversation returns entity by id`() = runTest {
-        val conv = TestFixtures.testConversation(id = "c1", title = "Test", providerId = "COPILOT")
+        val conv = TestFixtures.testConversation(id = "c1", title = "Test", providerId = "DEEPSEEK")
         coEvery { conversationDao.getById("c1") } returns conv
 
         val result = repository.getConversation("c1")

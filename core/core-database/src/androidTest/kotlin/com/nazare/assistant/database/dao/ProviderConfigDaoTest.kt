@@ -38,10 +38,10 @@ class ProviderConfigDaoTest {
 
     @Test
     fun `insert then getById returns entity`() = runTest {
-        val config = ProviderConfigEntity("COPILOT", "gpt-4.1", 0.7, 0.9, 4096)
+        val config = ProviderConfigEntity("DEEPSEEK", "gpt-4.1", 0.7, 0.9, 4096)
         dao.insert(config)
 
-        val result = dao.getById("COPILOT")
+        val result = dao.getById("DEEPSEEK")
         assertNotNull(result)
         assertEquals("gpt-4.1", result!!.model)
         assertEquals(0.7, result.temperature, 0.001)
@@ -56,10 +56,10 @@ class ProviderConfigDaoTest {
 
     @Test
     fun `insert REPLACE on same id updates config`() = runTest {
-        dao.insert(ProviderConfigEntity("COPILOT", "gpt-4.1", 0.7, 0.9, 4096))
-        dao.insert(ProviderConfigEntity("COPILOT", "gpt-4o", 0.5, 0.8, 8192))
+        dao.insert(ProviderConfigEntity("DEEPSEEK", "gpt-4.1", 0.7, 0.9, 4096))
+        dao.insert(ProviderConfigEntity("DEEPSEEK", "gpt-4o", 0.5, 0.8, 8192))
 
-        val result = dao.getById("COPILOT")
+        val result = dao.getById("DEEPSEEK")
         assertNotNull(result)
         assertEquals("gpt-4o", result!!.model)
         assertEquals(0.5, result.temperature, 0.001)
@@ -71,7 +71,7 @@ class ProviderConfigDaoTest {
         val initial = dao.getAll().first()
         assertTrue(initial.isEmpty())
 
-        dao.insert(ProviderConfigEntity("COPILOT", "gpt-4.1", 0.7, 0.9, 4096))
+        dao.insert(ProviderConfigEntity("DEEPSEEK", "gpt-4.1", 0.7, 0.9, 4096))
         val afterInsert = dao.getAll().first()
         assertEquals(1, afterInsert.size)
     }

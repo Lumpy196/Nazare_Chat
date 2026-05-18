@@ -81,7 +81,7 @@ class MessageDaoTest {
     @Test
     fun `deleteByConversation removes all messages for that conversation`() = runTest {
         conversationDao.insert(ConversationEntity("c1", "Test", 1000L, ProviderId.DEEPSEEK.name))
-        conversationDao.insert(ConversationEntity("c2", "Other", 1000L, "COPILOT"))
+        conversationDao.insert(ConversationEntity("c2", "Other", 1000L, "DEEPSEEK"))
         messageDao.insert(MessageEntity("m1", "c1", "user", "A", "success", 1000L))
         messageDao.insert(MessageEntity("m2", "c1", "user", "B", "success", 2000L))
         messageDao.insert(MessageEntity("m3", "c2", "user", "C", "success", 3000L))

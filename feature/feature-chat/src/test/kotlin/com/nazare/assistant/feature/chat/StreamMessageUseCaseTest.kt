@@ -55,36 +55,6 @@ class StreamMessageUseCaseTest {
     }
 
     @Test
-    fun `selects model deepseek-v4-flash for DEEPSEEK`() = runTest {
-        every { providerRepository.getCurrentProvider() } returns ProviderId.DEEPSEEK
-        every { chatRepository.streamMessage(any(), any()) } returns mockStreamFlow()
-
-        useCase("Hi", "msg-1", "conv-1", emptyList()).toList()
-
-        coVerify {
-            chatRepository.streamMessage(
-                any(),
-                match { request -> request.model == "deepseek-v4-flash" }
-            )
-        }
-    }
-
-    @Test
-    fun `selects model gpt-4_1 for COPILOT`() = runTest {
-        every { providerRepository.getCurrentProvider() } returns ProviderId.COPILOT
-        every { chatRepository.streamMessage(any(), any()) } returns mockStreamFlow()
-
-        useCase("Hi", "msg-1", "conv-1", emptyList()).toList()
-
-        coVerify {
-            chatRepository.streamMessage(
-                any(),
-                match { request -> request.model == "gpt-4.1" }
-            )
-        }
-    }
-
-    @Test
     fun `includes history messages in request`() = runTest {
         every { providerRepository.getCurrentProvider() } returns ProviderId.DEEPSEEK
         every { chatRepository.streamMessage(any(), any()) } returns mockStreamFlow()

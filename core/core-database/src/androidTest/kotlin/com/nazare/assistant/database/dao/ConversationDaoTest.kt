@@ -61,14 +61,14 @@ class ConversationDaoTest {
         val conv = ConversationEntity("c1", "Original", 1000L, ProviderId.DEEPSEEK.name)
         conversationDao.insert(conv)
 
-        val replaced = ConversationEntity("c1", "Updated", 2000L, "COPILOT")
+        val replaced = ConversationEntity("c1", "Updated", 2000L, "DEEPSEEK")
         conversationDao.insert(replaced)
 
         val result = conversationDao.getById("c1")
         assertNotNull(result)
         assertEquals("Updated", result!!.title)
         assertEquals(2000L, result.updatedAt)
-        assertEquals("COPILOT", result.providerId)
+        assertEquals("DEEPSEEK", result.providerId)
     }
 
     @Test
@@ -124,7 +124,7 @@ class ConversationDaoTest {
     @Test
     fun `getRecent returns most recently updated`() = runTest {
         conversationDao.insert(ConversationEntity("older", "Older", 1000L, ProviderId.DEEPSEEK.name))
-        conversationDao.insert(ConversationEntity("newer", "Newer", 3000L, "COPILOT"))
+        conversationDao.insert(ConversationEntity("newer", "Newer", 3000L, "DEEPSEEK"))
 
         val recent = conversationDao.getRecent()
         assertNotNull(recent)

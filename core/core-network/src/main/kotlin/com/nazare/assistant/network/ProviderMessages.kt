@@ -5,10 +5,6 @@ object ProviderMessages {
     const val STREAMING_HTTP_FAILED = "Streaming request failed: HTTP %d"
     const val EMPTY_RESPONSE_BODY = "Empty response body"
     const val SSE_PARSE_ERROR = "SSE parse error: %s"
-    const val COPILOT_NOT_IMPLEMENTED =
-        "Copilot API integration pending — configure a supported provider in Settings"
-    const val COPILOT_STUB_RESPONSE =
-        "[Copilot adapter not yet implemented — switch to DeepSeek in Settings]"
     const val PROVIDER_NOT_REGISTERED = "No ChatProvider registered for %s"
 
     // Network log templates

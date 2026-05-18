@@ -5,10 +5,6 @@ enum class ProviderId(
     val defaultModel: String = "",
     val availableModels: List<String> = emptyList()
 ) {
-    COPILOT(
-        defaultModel = "gpt-4.1",
-        availableModels = listOf("gpt-4.1", "gpt-4o", "gpt-4o-mini")
-    ),
     DEEPSEEK(
         supportsStreaming = true,
         defaultModel = "deepseek-v4-flash",
@@ -29,5 +25,13 @@ enum class ProviderId(
             "claude-sonnet-4-6", "claude-opus-4-7", "claude-haiku-4-5-20251001",
             "claude-sonnet-4", "claude-opus-4-5"
         )
-    )
+    );
+
+    /** Returns the next provider in circular order. */
+    fun next(): ProviderId {
+        val all = entries.toList()
+        val idx = all.indexOf(this)
+        return if (idx < 0 || idx == all.lastIndex) all.first()
+        else all[idx + 1]
+    }
 }

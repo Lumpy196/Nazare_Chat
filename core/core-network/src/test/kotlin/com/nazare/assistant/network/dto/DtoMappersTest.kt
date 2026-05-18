@@ -45,7 +45,7 @@ class DtoMappersTest {
     fun `ChatRequest toOpenAiRequest uses defaults for temperature topP and maxTokens`() {
         val chatRequest = ChatRequest(
             messages = listOf(ChatMessage(ChatRole.USER, "Hi")),
-            providerId = ProviderId.COPILOT,
+            providerId = ProviderId.DEEPSEEK,
             model = "gpt-4.1"
         )
 

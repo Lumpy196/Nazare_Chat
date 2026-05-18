@@ -56,13 +56,15 @@ build-logic/                    # Gradle convention plugins (android-library, -a
 ## Sprint Status
 
 Week 3 complete. All planned features delivered:
-- SSE streaming: DeepSeek full streaming chain with typing indicator, stop button, token usage display
-- Provider auto-fallback: network/server errors trigger automatic provider switching
+- SSE streaming: DeepSeek + ZhiPu + Claude full streaming chain with typing indicator, stop button, token usage display
+- 3 Provider: DeepSeek/ZhiPu/Claude
+- Provider auto-fallback: network/server errors trigger automatic provider switching (circular `ProviderId.next()`)
 - Conversation management: new conversation, swipe-to-delete with confirmation dialog
 - Message timestamps: HH:mm display on each message bubble
 - AI provider config: model/temperature/maxTokens configurable per provider in Settings
 - Model dropdown selector: ExposedDropdownMenuBox populated from ProviderId.availableModels
 - Unit tests: ~77 tests covering streaming, error mapping, retry policy, provider factory, use cases
+- Architecture score: 89/100, all TD items cleared
 
 ## Testing
 

@@ -87,14 +87,9 @@ class ChatRepository @Inject constructor(
         return provider.streamChat(request)
     }
 
-    /** Returns the other registered provider, or null if only one is available. */
+    /** Returns the next available provider in circular order. */
     fun fallbackProviderId(primary: ProviderId): ProviderId? {
-        val other = when (primary) {
-            ProviderId.COPILOT -> ProviderId.DEEPSEEK
-            ProviderId.DEEPSEEK -> ProviderId.ZHIPU
-            ProviderId.ZHIPU -> ProviderId.CLAUDE
-            ProviderId.CLAUDE -> ProviderId.DEEPSEEK
-        }
+        val other = primary.next()
         return if (providerFactory.hasProvider(other)) other else null
     }
 

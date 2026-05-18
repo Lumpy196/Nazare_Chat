@@ -34,7 +34,6 @@ import javax.inject.Inject
 @HiltViewModel
 class ChatViewModel @Inject constructor(
     private val savedStateHandle: SavedStateHandle,
-    private val sendMessageUseCase: SendMessageUseCase,
     private val streamMessageUseCase: StreamMessageUseCase,
     private val chatRepository: ChatRepository,
     private val providerRepository: ProviderRepository,
@@ -136,63 +135,7 @@ class ChatViewModel @Inject constructor(
 
     private fun sendMessage(content: String) {
         if (_uiState.value.sending || _uiState.value.streaming) return
-
-        if (providerRepository.getCurrentProvider().supportsStreaming) {
-            streamMessageInternal(content)
-        } else {
-            nonStreamMessageInternal(content)
-        }
-    }
-
-    private fun nonStreamMessageInternal(content: String) {
-        sendJob = viewModelScope.launch {
-            _uiState.value = _uiState.value.copy(sending = true, error = null)
-            Log.d(LogTags.RENDER, "renderState: screen=Chat, sending=true, error=null")
-
-            val userMsg = ChatMessage(role = ChatRole.USER, content = content)
-
-            val conversationId = ensureConversation()
-
-            _uiState.value = _uiState.value.copy(
-                messages = _uiState.value.messages + userMsg,
-                regeneratingMessageId = userMsg.id,
-                conversationId = conversationId
-            )
-
-            when (val result = sendMessageUseCase(
-                content = content,
-                userMessageId = userMsg.id,
-                conversationId = conversationId,
-                history = _uiState.value.messages.dropLast(1)
-            )) {
-                is Result.Success -> {
-                    val assistantMessage = result.data.message
-                    _uiState.value = _uiState.value.copy(
-                        messages = _uiState.value.messages + assistantMessage,
-                        sending = false,
-                        retrying = false,
-                        regeneratingMessageId = null,
-                        lastFailedMessageId = null,
-                        lastTokenUsage = result.data.tokenUsage
-                    )
-                    Log.d(LogTags.RENDER, "renderState: screen=Chat, sending=false, result=success")
-                }
-                is Result.Error -> {
-                    val chatError = when (val t = result.throwable) {
-                        is ChatException -> t.error
-                        else -> ErrorMapper.map(t)
-                    }
-                    _uiState.value = _uiState.value.copy(
-                        sending = false,
-                        error = chatError,
-                        lastFailedMessageId = if (chatError is ChatError) userMsg.id else null
-                    )
-                    Log.d(LogTags.RENDER, "renderState: screen=Chat, sending=false, error=${chatError.name}")
-                    errorHandler.handle(chatError, _uiState.value.activeProvider.name, content)
-                }
-                is Result.Loading -> { /* no-op */ }
-            }
-        }
+        streamMessageInternal(content)
     }
 
     private fun streamMessageInternal(content: String) {
@@ -382,12 +325,7 @@ class ChatViewModel @Inject constructor(
     }
 
     private fun switchProvider() {
-        val newProvider = when (_uiState.value.activeProvider) {
-            ProviderId.COPILOT -> ProviderId.DEEPSEEK
-            ProviderId.DEEPSEEK -> ProviderId.ZHIPU
-            ProviderId.ZHIPU -> ProviderId.CLAUDE
-            ProviderId.CLAUDE -> ProviderId.COPILOT
-        }
+        val newProvider = _uiState.value.activeProvider.next()
         providerRepository.switchProvider(newProvider)
         _uiState.value = _uiState.value.copy(activeProvider = newProvider)
         viewModelScope.launch {

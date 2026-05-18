@@ -198,6 +198,45 @@
 - [x] 设置页切换 provider 后新请求按新 provider 生效（Week 3）
 - [x] 单测覆盖 SendMessageUseCase 与 ChatViewModel 状态流转（Week 3）
 
+---
+	
+## Sprint C：Copilot 真实接入 + requestId 全链路 + 稳定性增强
+
+### Day 1：Copilot 真实实现
+- 研究 Copilot API 认证方式（OAuth device flow 或 PAT）
+- 实现 `CopilotProviderAdapter.nonStreamChat()` + `streamChat()`
+- 移除 AuthException stub 行为
+
+### Day 2：requestId 全链路透传
+- ChatViewModel → UseCase → Repository → Adapter 全程传递 requestId
+- logcat 按 requestId 过滤支持
+- ATP_API log 自动附带 requestId
+
+### Day 3：稳定性增强
+- 流式超时自动降级到非流式
+- 并发发送请求队列（限流）
+- Room 数据库 WAL 模式优化
+
+### Day 4：测试补充
+- AnthropicProviderAdapter streamChat 测试
+- ZhipuProviderAdapter 测试
+- End-to-end 回归脚本
+
+### Day 5：文档 & 版本
+- API 文档更新
+- 升级 CLAUDE.md
+- 发布 v0.2.0
+
+---
+
+## 已知问题 (Week 3 收尾)
+
+| 问题 | 影响 | 处理 |
+|------|------|------|
+| Compose UI 自动化测试不稳定 | ADB input text/tap 对 Compose 不可靠 | Sprint C 评估 Kaspresso |
+| ZhiPu 完成未自动验证 | ADB 无法通过 UI 切换 provider | Sprint C 加入自动化 |
+| Copilot 仍为 stub | 回退到 Copilot 时返回固定文本 | Sprint C Day 1 |
+
 ## 风险与预案
 
 | 风险 | 影响 | 预案 |

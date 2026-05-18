@@ -68,11 +68,6 @@ object NetworkModule {
     }
 
     @Provides
-    @IntoMap
-    @ProviderKey(ProviderId.COPILOT)
-    fun bindCopilotProvider(adapter: CopilotProviderAdapter): ChatProvider = adapter
-
-    @Provides
     @Singleton
     fun provideZhipuApiService(okHttpClient: OkHttpClient): ZhipuApiService {
         return Retrofit.Builder()
