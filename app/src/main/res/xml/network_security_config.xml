@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Disallow all cleartext (HTTP) traffic for the entire app.
+    All API calls use HTTPS, so this has no functional impact while
+    preventing accidental plaintext credential leakage on rooted devices.
+-->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="false" />
+</network-security-config>
