@@ -25,40 +25,54 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
 
       - name: Decode release keystore
+        id: keystore
         shell: bash
         run: |
-          if [ -z "${{ secrets.ANDROID_KEYSTORE_BASE64 }}" ]; then
-            echo "ANDROID_KEYSTORE_BASE64 is required for signed release builds"
-            exit 1
+          if [ -n "${{ secrets.ANDROID_KEYSTORE_BASE64 }}" ]; then
+            echo "${{ secrets.ANDROID_KEYSTORE_BASE64 }}" | base64 -d > "$RUNNER_TEMP/release.keystore"
+            echo "keystore_path=$RUNNER_TEMP/release.keystore" >> "$GITHUB_OUTPUT"
+            echo "signed=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::warning::ANDROID_KEYSTORE_BASE64 not set — building unsigned release APK"
+            echo "keystore_path=" >> "$GITHUB_OUTPUT"
+            echo "signed=false" >> "$GITHUB_OUTPUT"
           fi
-          echo "${{ secrets.ANDROID_KEYSTORE_BASE64 }}" | base64 -d > "$RUNNER_TEMP/release.keystore"
 
       - name: Build release APK
         env:
-          ANDROID_KEYSTORE_PATH: ${{ runner.temp }}/release.keystore
+          ANDROID_KEYSTORE_PATH: ${{ steps.keystore.outputs.keystore_path }}
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: ./gradlew clean test lint assembleRelease
 
-      - name: Generate checksum
+      - name: Locate APK and generate checksum
+        id: apk
         shell: bash
-        run: sha256sum app/build/outputs/apk/release/app-release.apk > app/build/outputs/apk/release/app-release.apk.sha256
+        run: |
+          APK=$(find app/build/outputs/apk/release -name "app-release*.apk" | head -1)
+          if [ -z "$APK" ]; then
+            echo "::error::No APK found in app/build/outputs/apk/release"
+            exit 1
+          fi
+          sha256sum "$APK" > "${APK}.sha256"
+          echo "apk_path=$APK" >> "$GITHUB_OUTPUT"
+          echo "sha256_path=${APK}.sha256" >> "$GITHUB_OUTPUT"
 
       - name: Upload release artifacts
         uses: actions/upload-artifact@v4
         with:
           name: app-release
           path: |
-            app/build/outputs/apk/release/app-release.apk
-            app/build/outputs/apk/release/app-release.apk.sha256
+            ${{ steps.apk.outputs.apk_path }}
+            ${{ steps.apk.outputs.sha256_path }}
 
       - name: Publish GitHub Release
         if: startsWith(github.ref, 'refs/tags/')
         uses: softprops/action-gh-release@v2
         with:
           files: |
-            app/build/outputs/apk/release/app-release.apk
-            app/build/outputs/apk/release/app-release.apk.sha256
+            ${{ steps.apk.outputs.apk_path }}
+            ${{ steps.apk.outputs.sha256_path }}
           generate_release_notes: true
 
