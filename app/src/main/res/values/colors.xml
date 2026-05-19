@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="neon_blue">#18D7FF</color>
+    <color name="neon_pink">#FF2BD6</color>
+    <color name="neon_dark">#0E1020</color>
+    <color name="icon_bg_solid">#0E1020</color>
+    <color name="icon_n_solid">#18D7FF</color>
+    <color name="icon_monochrome">#FFFFFF</color>
+</resources>
+
+
