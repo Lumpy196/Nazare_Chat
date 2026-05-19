@@ -53,5 +53,4 @@
 }
 
 # ── Kotlin Metadata (needed for reflection-based libraries) ────────────────────
--keepattributes *Annotation*
 -keep class kotlin.Metadata { *; }
