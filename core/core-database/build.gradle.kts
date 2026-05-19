@@ -51,3 +51,4 @@ dependencies {
     androidTestImplementation(libs.room.testing)
     androidTestImplementation(libs.coroutines.test)
 }
+android { buildFeatures { buildConfig = true } }

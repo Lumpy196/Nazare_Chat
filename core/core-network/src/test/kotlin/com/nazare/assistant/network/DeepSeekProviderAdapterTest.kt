@@ -34,7 +34,6 @@ class DeepSeekProviderAdapterTest {
 
     private lateinit var api: DeepSeekApiService
     private lateinit var authManager: AuthManager
-    private lateinit var authInterceptor: AuthInterceptor
     private lateinit var streamingClient: OkHttpClient
     private lateinit var gson: Gson
     private lateinit var adapter: DeepSeekProviderAdapter
@@ -43,10 +42,9 @@ class DeepSeekProviderAdapterTest {
     fun setup() {
         api = mockk()
         authManager = mockk(relaxed = true)
-        authInterceptor = AuthInterceptor()
         streamingClient = mockk()
         gson = Gson()
-        adapter = DeepSeekProviderAdapter(api, authManager, authInterceptor, streamingClient, gson)
+        adapter = DeepSeekProviderAdapter(api, authManager, streamingClient, gson)
     }
 
     private fun testRequest() = ChatRequest(

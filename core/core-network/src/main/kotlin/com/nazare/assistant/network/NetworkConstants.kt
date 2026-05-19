@@ -22,6 +22,7 @@ object NetworkConstants {
     const val ANTHROPIC_BASE_URL = "https://api.anthropic.com/"
     const val ANTHROPIC_API_PATH = "Claude/v1/messages"
     const val ANTHROPIC_STREAM_URL = "https://api.anthropic.com/v1/messages"
+    const val ANTHROPIC_API_VERSION = "2023-06-01"
 
     // SSE protocol
     const val SSE_DATA_PREFIX = "data: "

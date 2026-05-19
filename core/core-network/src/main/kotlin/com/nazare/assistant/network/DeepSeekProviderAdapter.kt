@@ -45,7 +45,6 @@ import javax.inject.Singleton
 class DeepSeekProviderAdapter @Inject constructor(
     private val api: DeepSeekApiService,
     private val authManager: AuthManager,
-    private val authInterceptor: AuthInterceptor,
     @Named("streaming") private val streamingClient: OkHttpClient,
     private val gson: Gson
 ) : ChatProvider {
@@ -55,7 +54,6 @@ class DeepSeekProviderAdapter @Inject constructor(
     override suspend fun nonStreamChat(request: ChatRequest): ChatResult {
         val token = authManager.getToken(id.name)
             ?: throw AuthException(AUTH_TOKEN_MISSING)
-        authInterceptor.setToken(token)
 
         return try {
             val result = RetryPolicy.execute(
@@ -88,13 +86,13 @@ class DeepSeekProviderAdapter @Inject constructor(
 
         val token = authManager.getToken(id.name)
             ?: throw AuthException(AUTH_TOKEN_MISSING)
-        authInterceptor.setToken(token)
 
         val openAiRequest = request.toOpenAiRequest(stream = true)
         val jsonBody = gson.toJson(openAiRequest)
 
         val httpRequest = Request.Builder()
             .url(DEEPSEEK_STREAM_URL)
+            .header(AuthInterceptor.HEADER_PROVIDER, id.name)
             .post(jsonBody.toRequestBody(CONTENT_TYPE_JSON.toMediaType()))
             .build()
 
@@ -154,6 +152,8 @@ class DeepSeekProviderAdapter @Inject constructor(
                     val ttft = if (firstTokenTime > 0) firstTokenTime - startTime else elapsed
                     Log.d(LogTags.API, LOG_STREAM_SUCCESS.format(
                         request.requestId, fullContent.length, ttft, chunkCount, elapsed))
+                    val perfLevel = when { ttft < 2000 -> "✓" ; ttft < 5000 -> "⚠" ; else -> "✗" }
+                    Log.d(LogTags.PERF, "streamMetrics: provider=DeepSeek, ttft=${ttft}ms, chunks=$chunkCount, elapsed=${elapsed}ms, level=$perfLevel")
                     emit(ChatEvent.ChatDone(
                         fullContent = fullContent.toString(),
                         tokenUsage = tokenUsage

@@ -13,6 +13,7 @@ import com.nazare.assistant.model.ChatRole
 import com.nazare.assistant.model.ProviderId
 import com.nazare.assistant.model.TokenUsage
 import com.nazare.assistant.network.NetworkConstants.ANTHROPIC_API_PATH
+import com.nazare.assistant.network.NetworkConstants.ANTHROPIC_API_VERSION
 import com.nazare.assistant.network.NetworkConstants.ANTHROPIC_STREAM_URL
 import com.nazare.assistant.network.NetworkConstants.CONTENT_TYPE_JSON
 import com.nazare.assistant.network.NetworkConstants.RETRYABLE_HTTP_CODES
@@ -47,7 +48,7 @@ import javax.inject.Singleton
 class AnthropicProviderAdapter @Inject constructor(
     private val api: AnthropicApiService,
     private val authManager: AuthManager,
-    private val authInterceptor: AuthInterceptor,
+    
     @Named("streaming") private val streamingClient: OkHttpClient,
     private val gson: Gson
 ) : ChatProvider {
@@ -57,7 +58,6 @@ class AnthropicProviderAdapter @Inject constructor(
     override suspend fun nonStreamChat(request: ChatRequest): ChatResult {
         val token = authManager.getToken(id.name)
             ?: throw AuthException(AUTH_TOKEN_MISSING)
-        authInterceptor.setToken(token)
 
         val userContent = request.messages.last().content
         val messages = request.messages
@@ -130,8 +130,8 @@ class AnthropicProviderAdapter @Inject constructor(
 
         val httpRequest = Request.Builder()
             .url(ANTHROPIC_STREAM_URL)
-            .header("x-api-key", token)
-            .header("anthropic-version", "2023-06-01")
+            .header(AuthInterceptor.HEADER_PROVIDER, id.name)
+            .header("anthropic-version", ANTHROPIC_API_VERSION)
             .post(jsonBody.toRequestBody(CONTENT_TYPE_JSON.toMediaType()))
             .build()
 

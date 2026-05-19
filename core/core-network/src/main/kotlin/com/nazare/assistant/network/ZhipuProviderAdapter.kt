@@ -45,7 +45,7 @@ import javax.inject.Singleton
 class ZhipuProviderAdapter @Inject constructor(
     private val api: ZhipuApiService,
     private val authManager: AuthManager,
-    private val authInterceptor: AuthInterceptor,
+    
     @Named("streaming") private val streamingClient: OkHttpClient,
     private val gson: Gson
 ) : ChatProvider {
@@ -55,7 +55,6 @@ class ZhipuProviderAdapter @Inject constructor(
     override suspend fun nonStreamChat(request: ChatRequest): ChatResult {
         val token = authManager.getToken(id.name)
             ?: throw AuthException(AUTH_TOKEN_MISSING)
-        authInterceptor.setToken(token)
 
         return try {
             val result = RetryPolicy.execute(
@@ -86,13 +85,13 @@ class ZhipuProviderAdapter @Inject constructor(
 
         val token = authManager.getToken(id.name)
             ?: throw AuthException(AUTH_TOKEN_MISSING)
-        authInterceptor.setToken(token)
 
         val openAiRequest = request.toOpenAiRequest(stream = true)
         val jsonBody = gson.toJson(openAiRequest)
 
         val httpRequest = Request.Builder()
             .url(ZHIPU_STREAM_URL)
+            .header(AuthInterceptor.HEADER_PROVIDER, id.name)
             .post(jsonBody.toRequestBody(CONTENT_TYPE_JSON.toMediaType()))
             .build()
 

@@ -47,3 +47,4 @@ dependencies {
     testImplementation(libs.coroutines.test)
     testImplementation(kotlin("test"))
 }
+android { buildFeatures { buildConfig = true } }

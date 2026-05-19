@@ -33,7 +33,10 @@ object DatabaseModule {
         )
             .setJournalMode(RoomDatabase.JournalMode.WRITE_AHEAD_LOGGING)
             .addMigrations(*AppMigrations.all())
-            .fallbackToDestructiveMigration()
+            .apply {
+                if (com.nazare.assistant.database.BuildConfig.DEBUG)
+                    fallbackToDestructiveMigration()
+            }
             .addCallback(object : RoomDatabase.Callback() {
                 override fun onOpen(db: androidx.sqlite.db.SupportSQLiteDatabase) {
                     super.onOpen(db)

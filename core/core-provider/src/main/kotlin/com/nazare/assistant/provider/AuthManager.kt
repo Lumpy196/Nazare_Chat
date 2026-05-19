@@ -32,8 +32,9 @@ class AuthManager @Inject constructor(
             ?: getTestToken(providerId)
     }
 
-    /** Fallback: reads token from /data/local/tmp (survives pm clear, world-readable) */
+    /** Fallback: reads token from /data/local/tmp (survives pm clear). Debug builds only. */
     private fun getTestToken(providerId: String): String? {
+        if (0 == (context.applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE)) return null
         return try {
             val propsFile = java.io.File("/data/local/tmp/nazare_test_tokens.properties")
             if (!propsFile.exists()) return null
@@ -46,9 +47,18 @@ class AuthManager @Inject constructor(
         prefs.edit().remove(key(providerId)).apply()
     }
 
+    fun saveProviderPreference(name: String) {
+        prefs.edit().putString(PROVIDER_KEY, name).apply()
+    }
+
+    fun getProviderPreference(): String? {
+        return prefs.getString(PROVIDER_KEY, null)
+    }
+
     private fun key(providerId: String) = "token_$providerId"
 
     companion object {
+        private const val PROVIDER_KEY = "active_provider"
         private const val PREFS_NAME = "secure_credentials"
     }
 }

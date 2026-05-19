@@ -225,7 +225,16 @@ class ChatViewModel @Inject constructor(
                         )
                         val fallbackResult = chatRepository.tryFallbackNonStream(fallbackId, fallbackRequest)
                         if (fallbackResult != null) {
+                            // Replace empty placeholder with fallback result in UI
+                            val msgs = _uiState.value.messages.toMutableList()
+                            val lastIdx = msgs.lastIndex
+                            msgs[lastIdx] = ChatMessage(
+                                id = assistantId,
+                                role = ChatRole.ASSISTANT,
+                                content = fallbackResult.message.content
+                            )
                             _uiState.value = _uiState.value.copy(
+                                messages = msgs,
                                 streaming = false,
                                 sending = false,
                                 retrying = false,
