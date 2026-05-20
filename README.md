@@ -38,6 +38,16 @@ adb shell "echo 'DEEPSEEK=sk-xxx' > /data/local/tmp/nazare_test_tokens.propertie
 - Android 12+ (API 31) &middot; JDK 17+
 - A DeepSeek or ZhiPu API key
 
+## Contributing
+
+Please see [CONTRIBUTING](CONTRIBUTING.md) and follow the
+[Code of Conduct](CODE_OF_CONDUCT.md).
+
+## Security
+
+Report vulnerabilities privately via GitHub Security Advisories:
+https://github.com/Lumpy196/Nazare_Chat/security/advisories
+
 ## License
 
 Apache 2.0 — see [LICENSE](LICENSE)
