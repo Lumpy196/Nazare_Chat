@@ -89,6 +89,16 @@ adb shell "echo 'DEEPSEEK=sk-xxx' > /data/local/tmp/nazare_test_tokens.propertie
 - Android 12+ (API 31) &middot; JDK 17+
 - DeepSeek 或智谱 API Key
 
+## 贡献指南
+
+请阅读 [CONTRIBUTING](CONTRIBUTING.md)，并遵守
+[Code of Conduct](CODE_OF_CONDUCT.md)。
+
+## 安全报告
+
+请通过 GitHub Security Advisories 私密报告安全问题：
+https://github.com/Lumpy196/Nazare_Chat/security/advisories
+
 ## 开源协议
 
 Apache 2.0 — 详见 [LICENSE](LICENSE)

@@ -1,0 +1,31 @@
+name: "Feature request"
+description: "Suggest an enhancement or new feature"
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: "Thanks for the suggestion! Please describe the problem and your proposed solution."
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem statement
+      description: "What problem are you trying to solve?"
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed solution
+      description: "How would you like to see this work?"
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered
+      description: "Any alternative approaches you've considered?"
+  - type: textarea
+    id: context
+    attributes:
+      label: Additional context
+      description: "Links, screenshots, or other context."
