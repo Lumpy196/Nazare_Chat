@@ -17,3 +17,10 @@ Thumbs.db
 .claude/settings.local.json
 .mcp.json
 verification/
+
+# Local development docs (not versioned)
+docs/design/
+docs/api/
+docs/assessment/
+docs/remediation/
+AI-客户端架构设计.md
