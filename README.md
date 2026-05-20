@@ -1,6 +1,6 @@
 # Nazare Assistant
 
-A multi-provider AI chat client built with Kotlin, Jetpack Compose, and OkHttp SSE streaming — calls LLM APIs directly from device, no backend required.
+A multi-provider AI chat client built with Kotlin, Jetpack Compose, and OkHttp SSE streaming.
 
 <p align="center">
   <img src="docs/screenshots/01_chat_streaming.png" width="24%" alt="Chat"/>
@@ -8,56 +8,6 @@ A multi-provider AI chat client built with Kotlin, Jetpack Compose, and OkHttp S
   <img src="docs/screenshots/03_settings_providers.png" width="24%" alt="Settings"/>
   <img src="docs/screenshots/04_history_delete.png" width="24%" alt="History"/>
 </p>
-
-## Architecture
-
-```mermaid
-graph TD
-    subgraph UI["Compose UI"]
-        Chat["ChatScreen"]
-        History["HistoryScreen"]
-        Settings["SettingsScreen"]
-    end
-
-    subgraph Domain["feature-chat (MVI)"]
-        VM["ChatViewModel<br/>StateFlow + Channel"]
-        UC["StreamMessageUseCase"]
-        Repo["ChatRepository"]
-    end
-
-    subgraph Network["core-network"]
-        Factory["ProviderFactory<br/>@IntoMap"]
-        DS["DeepSeekAdapter"]
-        ZP["ZhipuAdapter"]
-        CL["AnthropicAdapter"]
-        Auth["AuthInterceptor<br/>per-request, stateless"]
-        Retry["RetryPolicy<br/>1s/2s/4s"]
-    end
-
-    Chat -->|"Intent"| VM
-    VM --> UC --> Repo --> Factory
-    Factory --> DS & ZP & CL
-    DS & ZP & CL -->|"SSE / HTTPS"| API["api.deepseek.com<br/>open.bigmodel.cn<br/>api.anthropic.com"]
-```
-
-## Module Dependencies
-
-```mermaid
-graph LR
-    app["app"] --> fChat["feature-chat"]
-    app --> fHist["feature-history"]
-    app --> fConf["feature-settings"]
-    fChat --> net["core-network"]
-    fChat --> db["core-database"]
-    fChat --> com["core-common"]
-    fChat --> prov["core-provider"]
-    fHist --> db
-    fConf --> prov
-    net --> model["core-model (pure Kotlin)"]
-    db --> model
-```
-
-Direction: `feature → core` only. No upward or circular dependencies.
 
 ## Features
 

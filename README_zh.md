@@ -1,6 +1,6 @@
 # Nazare Assistant
 
-用 Kotlin、Jetpack Compose 和 OkHttp SSE 流式构建的多 Provider AI 聊天客户端 — 从设备直连大模型，不依赖后端。
+用 Kotlin、Jetpack Compose 和 OkHttp SSE 流式构建的多 Provider AI 聊天客户端。
 
 <p align="center">
   <img src="docs/screenshots/01_chat_streaming.png" width="24%" alt="对话"/>
@@ -8,56 +8,6 @@
   <img src="docs/screenshots/03_settings_providers.png" width="24%" alt="设置"/>
   <img src="docs/screenshots/04_history_delete.png" width="24%" alt="历史"/>
 </p>
-
-## 架构
-
-```mermaid
-graph TD
-    subgraph UI["Compose 界面层"]
-        Chat["ChatScreen · 对话"]
-        History["HistoryScreen · 历史"]
-        Settings["SettingsScreen · 设置"]
-    end
-
-    subgraph Domain["feature-chat · MVI 业务层"]
-        VM["ChatViewModel<br/>StateFlow + Channel"]
-        UC["StreamMessageUseCase"]
-        Repo["ChatRepository"]
-    end
-
-    subgraph Network["core-network · 网络层"]
-        Factory["ProviderFactory<br/>@IntoMap 多 Provider 注册"]
-        DS["DeepSeekAdapter"]
-        ZP["ZhipuAdapter"]
-        CL["AnthropicAdapter"]
-        Auth["AuthInterceptor<br/>无状态 · 每请求独立注入"]
-        Retry["RetryPolicy<br/>指数退避 1s/2s/4s"]
-    end
-
-    Chat -->|"Intent 意图"| VM
-    VM --> UC --> Repo --> Factory
-    Factory --> DS & ZP & CL
-    DS & ZP & CL -->|"SSE / HTTPS"| API["api.deepseek.com<br/>open.bigmodel.cn<br/>api.anthropic.com"]
-```
-
-## 模块依赖
-
-```mermaid
-graph LR
-    app["app"] --> fChat["feature-chat"]
-    app --> fHist["feature-history"]
-    app --> fConf["feature-settings"]
-    fChat --> net["core-network"]
-    fChat --> db["core-database"]
-    fChat --> com["core-common"]
-    fChat --> prov["core-provider"]
-    fHist --> db
-    fConf --> prov
-    net --> model["core-model · 纯 Kotlin"]
-    db --> model
-```
-
-单向依赖：`feature → core`，无反向或循环依赖。
 
 ## 功能
 
