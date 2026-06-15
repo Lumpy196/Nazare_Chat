@@ -78,7 +78,7 @@ fun ChatScreen(
     val focusManager = LocalFocusManager.current
     val keyboardController = LocalSoftwareKeyboardController.current
 
-    LaunchedEffect(uiState.messages.size, uiState.streaming) {
+    LaunchedEffect(uiState.messages.size, uiState.streaming, uiState.retrying) {
         if (uiState.messages.isNotEmpty()) {
             listState.animateScrollToItem(uiState.messages.size - 1)
         }

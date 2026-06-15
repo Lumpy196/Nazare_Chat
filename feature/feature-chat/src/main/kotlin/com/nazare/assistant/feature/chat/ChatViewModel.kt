@@ -261,7 +261,9 @@ class ChatViewModel @Inject constructor(
 
                 chatRepository.markUserMessageFailed(userMsg.id, content)
                 _uiState.value = _uiState.value.copy(
+                    sending = false,
                     streaming = false,
+                    retrying = false,
                     error = chatError,
                     lastFailedMessageId = userMsg.id
                 )

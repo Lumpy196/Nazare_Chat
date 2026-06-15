@@ -14,13 +14,9 @@ Thumbs.db
 *.kotlin_module
 *.log
 .vscode
-.claude/settings.local.json
+.claude/
 .mcp.json
 verification/
 
 # Local development docs (not versioned)
-docs/design/
-docs/api/
-docs/assessment/
-docs/remediation/
-AI-客户端架构设计.md
+docs/
