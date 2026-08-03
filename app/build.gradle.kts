@@ -1,9 +1,9 @@
 plugins {
-    id("com.android.application") version "8.7.3"
-    id("org.jetbrains.kotlin.android") version "2.1.0"
-    id("org.jetbrains.kotlin.plugin.compose") version "2.1.0"
-    id("com.google.dagger.hilt.android") version "2.53.1"
-    id("com.google.devtools.ksp") version "2.1.0-1.0.29"
+    id("com.android.application") version "9.3.1"
+    id("org.jetbrains.kotlin.android") version "2.4.10"
+    id("org.jetbrains.kotlin.plugin.compose") version "2.4.10"
+    id("com.google.dagger.hilt.android") version "2.60.1"
+    id("com.google.devtools.ksp") version "2.3.10"
 }
 
 val releaseKeystorePath = System.getenv("ANDROID_KEYSTORE_PATH")
